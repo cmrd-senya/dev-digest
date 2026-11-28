@@ -153,8 +153,9 @@ Postgres); everything else is hermetic. The browser e2e flows live in
 
 - **`relation ... does not exist` / API errors on first run** — migrations weren't
   applied. The server does **not** migrate on boot: run `cd server && pnpm db:migrate`.
-- **Port 5432 already in use** — another Postgres is running. Stop it, or change the
-  host port in `docker-compose.yml`.
+- **Port 5432 already in use** — another Postgres is running. Stop it, or pick another
+  host port: put `DEVDIGEST_PG_PORT=5433` in a root `.env` and use the same port in
+  `DATABASE_URL` in `server/.env`, then `docker rm devdigest-postgres` and re-run.
 - **`vector` type errors** — the pgvector extension is enabled by migration `0000`;
   make sure migrations ran against the Dockerized DB, not a different one.
 - **Reset everything** — `docker compose down -v` drops the volume, then re-run

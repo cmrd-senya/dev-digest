@@ -95,9 +95,17 @@ fi
 
 # --- dev servers -------------------------------------------------------------
 SERVER_PID=""
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill "$1" 2>/dev/null || true
+}
 cleanup() {
   log "shutting down dev servers (Postgres stays up; stop it with: docker compose down)"
-  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true
+  # Kill the whole tree: $SERVER_PID is the pnpm wrapper, and killing only it
+  # orphans tsx/node, which then keeps holding the API port for the next run.
+  [ -n "$SERVER_PID" ] && kill_tree "$SERVER_PID"
+  SERVER_PID=""
 }
 trap cleanup EXIT INT TERM
 
@@ -106,8 +114,12 @@ log "starting API on :3001 (server)"
 SERVER_PID=$!
 
 if [ "$RUN_CLIENT" -eq 1 ]; then
-  log "starting web on :3000 (client) — Ctrl-C to stop both"
-  (cd client && pnpm dev)
+  # WEB_PORT lives in server/.env (the API derives its CORS origins from it);
+  # the web must listen on that same port. Shell env wins over the file.
+  WEB_PORT="${WEB_PORT:-$(sed -n 's/^WEB_PORT=//p' server/.env 2>/dev/null | tail -1)}"
+  WEB_PORT="${WEB_PORT:-3000}"
+  log "starting web on :$WEB_PORT (client) — Ctrl-C to stop both"
+  (cd client && pnpm exec next dev -p "$WEB_PORT")
 else
   log "API running (PID $SERVER_PID) — Ctrl-C to stop"
   wait "$SERVER_PID"
