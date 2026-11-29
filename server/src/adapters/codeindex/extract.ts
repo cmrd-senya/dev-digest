@@ -39,10 +39,21 @@ const IMPORT_LINE = /^\s*import\s|^\s*export\s+\{[^}]*\}\s+from\b|^\s*export\s+\
 function sanitizeLine(line: string): string {
   // remove // comments
   let s = line.replace(/\/\/.*$/, '');
-  // crude string blanking so `foo(` inside a string literal isn't a call
-  s = s.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""');
+  // crude string blanking so `foo(` inside a string literal isn't a call.
+  // A backslash may ONLY be consumed by the `\\.` escape branch (`[^\\]` in the
+  // other one). With a plain `.` there, a run of N backslashes inside an
+  // unterminated quote can be split ~Fibonacci(N) ways, and the regex
+  // backtracks forever on the main thread (133 backslashes hung the API).
+  s = s.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
   return s;
 }
+
+/**
+ * Lines longer than this are skipped by the reference scan. They are almost
+ * always minified/generated code (bundles, inlined data), never meaningful call
+ * sites, and scanning them with several regexes per symbol is the expensive path.
+ */
+export const MAX_REFERENCE_LINE_LENGTH = 2000;
 
 const SYMBOL_PATTERNS: { re: RegExp; kind: string }[] = [
   // export? (default)? async? function* name(   |  function name(
@@ -164,6 +175,7 @@ export function extractReferences(content: string, symbol: string): ExtractedRef
   const lines = content.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]!;
+    if (raw.length > MAX_REFERENCE_LINE_LENGTH) continue; // minified / generated
     if (LINE_COMMENT.test(raw) || IMPORT_LINE.test(raw)) continue;
     const line = sanitizeLine(raw);
     if (declRe.test(line)) continue; // the declaration itself is not a reference

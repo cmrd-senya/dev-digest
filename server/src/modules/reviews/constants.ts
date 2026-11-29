@@ -10,3 +10,11 @@
  * model's context.
  */
 export const REVIEW_STRATEGY = 'single-pass' as const;
+
+/**
+ * Time budget for EACH best-effort repo-intel enrichment step (callers digest,
+ * repo map, file rank). Past it the step is dropped from the prompt and the run
+ * continues, so a slow or pathological repo degrades to "no context" instead
+ * of hanging the review.
+ */
+export const ENRICHMENT_TIMEOUT_MS = 20_000;

@@ -4,6 +4,7 @@ import {
   extractReferences,
   extractEndpoints,
   extractCrons,
+  MAX_REFERENCE_LINE_LENGTH,
 } from '../src/adapters/codeindex/extract.js';
 
 /**
@@ -74,6 +75,27 @@ export function handler(req) {
   it('does not count the declaration line as a reference', () => {
     const decl = `export function rateLimit(req) { return true; }`;
     expect(extractReferences(decl, 'rateLimit').length).toBe(0);
+  });
+
+  it('stays linear on an unterminated string full of backslashes (regex backtracking regression)', () => {
+    // The old string-blanking regex backtracked ~Fibonacci(N) on this shape
+    // (133 backslashes froze the API's event loop for good). 34 keeps the old
+    // regex at ~2s so this FAILS on a regression instead of hanging the suite.
+    const src = `const re = "${'\\'.repeat(34)}x;\nflush();`;
+    const start = performance.now();
+    const refs = extractReferences(src, 'flush');
+    expect(performance.now() - start).toBeLessThan(200);
+    expect(refs.map((r) => r.line)).toEqual([2]);
+  });
+
+  it('still blanks strings with escaped quotes, so calls inside them are not references', () => {
+    expect(extractReferences(`log("say \\"flush(\\" now");`, 'flush')).toHaveLength(0);
+    expect(extractReferences(`log('a\\\\'); flush();`, 'flush')).toHaveLength(1);
+  });
+
+  it('skips over-long (minified) lines', () => {
+    const minified = `${'a=1;'.repeat(MAX_REFERENCE_LINE_LENGTH)}flush();`;
+    expect(extractReferences(`${minified}\nflush();`, 'flush').map((r) => r.line)).toEqual([2]);
   });
 });
 

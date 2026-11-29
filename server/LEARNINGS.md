@@ -7,10 +7,13 @@ reviewed them. Written by the `engineering-insights` skill.
 ## What Works
 
 - 2026-11-29: To test a failed review run, give `MockLLMProvider` a `structured` fixture that fails the Review schema (e.g. `{ nope: true }`). `completeStructured` then throws and the run ends `status='failed'`, with no special mock needed. (`test/reviews.it.test.ts`, `runOnce`)
+- 2026-11-29: When the API hangs (100% CPU, `/health` times out), find the hot code by sending `kill -USR1 <pid>` to the tsx child to open the inspector on 127.0.0.1:9229, then over its WebSocket call `Debugger.pause` and `Debugger.evaluateOnCallFrame`. The pause interrupts even a busy synchronous loop and shows the stack plus local variables (it found the 133-backslash line). Restart the server afterwards to close the port.
 
 ## What Doesn't Work
 
 - 2026-11-29: Do not return Postgres `SUM()` of a `numeric` column as-is. pg sends it back as a string even when the column is declared with `mode: 'number'`. Cast it in SQL and map it: ``sql<number>`sum(${col})::float8`.mapWith(Number)``. (`src/modules/pulls/routes.ts`, PR cost query)
+- 2026-11-29: Never write a regex alternation where both branches can consume the same character, such as `(?:\\.|.)*` inside a quoted-string pattern. A run of N backslashes with no closing quote backtracks about Fibonacci(N) ways, and 133 of them froze the API's event loop forever during a review. Exclude the character from the second branch: `(?:\\.|(?!\1)[^\\])*`. (`src/adapters/codeindex/extract.ts`, `sanitizeLine`)
+- 2026-11-29: `withTimeout` / `Promise.race` cannot interrupt synchronous CPU work. It only stops waiting on async work that keeps yielding, so a hot regex still blocks the whole process. Fix the hot code itself; the enrichment time budget only covers slow but async steps. (`src/modules/reviews/helpers.ts`, `withTimeout`)
 
 ## Codebase Patterns
 
@@ -23,8 +26,11 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Recurring Errors & Fixes
 
+- 2026-11-29: A run that is "stuck" in the Live Log with nothing after "Resolving <provider> provider done" is blocked in repo-intel enrichment (callers digest, repo map, file rank). Earlier runs that show "error" with no message and no duration were reaped at boot by `reapStaleRunningRuns` after a restart; since this date they carry `REAPED_RUN_ERROR`. (`src/modules/reviews/repository/run.repo.ts`)
+
 ## Session Notes
 
 - 2026-11-29: Run Cost Badge: persisted `costUsd` from `runReview` into `agent_runs.cost_usd` (migration 0010) and returned it on `/pulls/:id/runs`, `/pulls/:id/reviews`, `/runs/:id/trace` and `/repos/:id/pulls`. Spec: `docs/features/run-cost-badge/`.
+- 2026-11-29: Fixed reviews hanging on portrait-pics PR #4920: rewrote the `sanitizeLine` regex so it can't backtrack exponentially, skipped lines over 2,000 chars in the reference scan, made `references()` pre-filter files with rg, added a 20s budget to each enrichment step, and gave reaped runs an error message.
 
 ## Open Questions

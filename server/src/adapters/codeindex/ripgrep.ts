@@ -24,6 +24,13 @@ import { extractSymbols, extractReferences } from './extract.js';
 
 const CODE_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 const IGNORE_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '.next', 'coverage']);
+/** Files at or above this size are never scanned (walk + rg pre-filter). */
+const MAX_FILE_BYTES = 2_000_000;
+
+/** `Class.method` → `method`, the name `extractReferences` actually matches on. */
+function bareName(symbol: string): string {
+  return symbol.includes('.') ? symbol.split('.').pop()! : symbol;
+}
 
 let rgPathCache: string | null | undefined;
 async function resolveRg(): Promise<string | null> {
@@ -127,9 +134,14 @@ export class RipgrepCodeIndex implements CodeIndex {
   /** Enhanced reference finder: call sites / `new` / member-calls / JSX usage. */
   async references(repo: RepoRef, symbol: string): Promise<CodeReference[]> {
     const root = this.root(repo);
+    // Pre-filter with ripgrep: only files that contain the bare name at all can
+    // hold a reference, so we parse a handful of files instead of the whole repo
+    // per symbol. Falls back to the full walk when rg is absent or errors.
+    const rg = await resolveRg();
+    const candidates = rg ? await this.filesContainingWithRg(rg, root, bareName(symbol)).catch(() => null) : null;
+    const files = candidates ?? (await this.walk(root)).filter((f) => CODE_EXT.has(extname(f)));
     const out: CodeReference[] = [];
-    for (const file of await this.walk(root)) {
-      if (!CODE_EXT.has(extname(file))) continue;
+    for (const file of files) {
       const content = await readFile(file, 'utf8').catch(() => '');
       const rel = relative(root, file);
       for (const r of extractReferences(content, symbol)) {
@@ -137,6 +149,45 @@ export class RipgrepCodeIndex implements CodeIndex {
       }
     }
     return out;
+  }
+
+  /**
+   * Absolute paths of code files (CODE_EXT, outside IGNORE_DIRS, under the size
+   * cap) whose text contains `literal`, sorted for a stable order. Mirrors the
+   * `walk()` selection: `--no-ignore --hidden` so .gitignore doesn't change the
+   * result set. Same hardening flags as `grepWithRg` (S6). Exit 1 = no match.
+   */
+  private filesContainingWithRg(rg: string, root: string, literal: string): Promise<string[]> {
+    const globs = [
+      ...[...CODE_EXT].flatMap((ext) => ['-g', `*${ext}`]),
+      ...[...IGNORE_DIRS].flatMap((d) => ['-g', `!**/${d}/**`]),
+    ];
+    return new Promise((resolve, reject) => {
+      const proc = spawn(rg, [
+        '--no-config',
+        '--no-follow',
+        '--no-ignore',
+        '--hidden',
+        '--files-with-matches',
+        '--fixed-strings',
+        '--color=never',
+        `--max-filesize=${MAX_FILE_BYTES}`,
+        ...globs,
+        '-e',
+        literal,
+        '--',
+        root,
+      ]);
+      let buf = '';
+      proc.stdout.on('data', (d) => {
+        buf += d.toString();
+      });
+      proc.on('error', reject);
+      proc.on('close', (code) => {
+        if (code !== 0 && code !== 1) return reject(new Error(`rg exited with ${code}`));
+        resolve(buf.split('\n').filter(Boolean).sort());
+      });
+    });
   }
 
   private async walk(dir: string, acc: string[] = []): Promise<string[]> {
@@ -153,7 +204,7 @@ export class RipgrepCodeIndex implements CodeIndex {
       } else if (e.isFile()) {
         const full = join(dir, e.name);
         const s = await stat(full).catch(() => null);
-        if (s && s.size < 2_000_000) acc.push(full);
+        if (s && s.size < MAX_FILE_BYTES) acc.push(full);
       }
     }
     return acc;

@@ -102,10 +102,14 @@ export async function cancelRunIfRunning(db: Db, runId: string): Promise<boolean
 
 /** On boot: any run still 'running' is orphaned (its process died / restarted),
  *  so mark it failed. Prevents permanently stuck "running" runs in the UI. */
+export const REAPED_RUN_ERROR = 'Server restarted while this run was in progress';
+
 export async function reapStaleRunningRuns(db: Db): Promise<number> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'failed' })
+    // Give the reaped run a reason; without one it shows as an unexplained
+    // "error" in the timeline.
+    .set({ status: 'failed', error: REAPED_RUN_ERROR, costUsd: null })
     .where(eq(t.agentRuns.status, 'running'))
     .returning({ id: t.agentRuns.id });
   return rows.length;

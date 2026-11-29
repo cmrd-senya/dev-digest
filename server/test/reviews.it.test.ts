@@ -7,6 +7,7 @@ import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { reapStaleRunningRuns, REAPED_RUN_ERROR } from '../src/modules/reviews/repository/run.repo.js';
 import type { Review } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
@@ -378,6 +379,19 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
       expect(runs[0].cost_usd).toBeNull();
       await app.close();
+    });
+
+    it('a run reaped on boot gets a reason and no cost', async () => {
+      const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const [stale] = await pg.handle.db
+        .insert(t.agentRuns)
+        .values({ workspaceId, prId: pr.id, status: 'running' })
+        .returning();
+      expect(await reapStaleRunningRuns(pg.handle.db)).toBeGreaterThanOrEqual(1);
+      const [row] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, stale!.id));
+      expect(row!.status).toBe('failed');
+      expect(row!.error).toBe(REAPED_RUN_ERROR);
+      expect(row!.costUsd).toBeNull();
     });
 
     it('PR list sums done runs only, scoped to the workspace; no data → null', async () => {

@@ -5,8 +5,8 @@ import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
-import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { ENRICHMENT_TIMEOUT_MS, REVIEW_STRATEGY } from './constants.js';
+import { taskLine, withTimeout } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
@@ -172,15 +172,28 @@ export class ReviewRunExecutor {
       // T1.3 — callers-in-prompt. Best-effort: when repo-intel is off the facade
       // returns []; we omit the section and behavior is identical to the
       // pre-T1.3 prompt (acceptance #10).
+      // Each step is time-boxed (ENRICHMENT_TIMEOUT_MS): past the budget it is
+      // dropped and the run continues without that context.
+      const budget = <T,>(label: string, work: Promise<T>, fallback: T) =>
+        withTimeout(work, ENRICHMENT_TIMEOUT_MS, fallback, () =>
+          runLog.info(`${label}: skipped — exceeded ${ENRICHMENT_TIMEOUT_MS / 1000}s budget`),
+        );
       const callersDigest = repoIntelOn
-        ? await this.buildCallersDigest(pull.repoId, diff, runLog)
+        ? await budget('callers digest', this.buildCallersDigest(pull.repoId, diff, runLog), undefined)
         : undefined;
 
       // T3 — repo skeleton + "changed files are top-5%" framing. Both best-
       // effort: when repo-intel is off / unindexed the facade degrades and the
       // prompt is identical to the pre-T3 shape.
-      const repoMap = repoIntelOn ? await this.buildRepoMapDigest(pull.repoId, runLog) : undefined;
-      const rankNote = repoIntelOn ? await this.buildRankNote(pull.repoId, diff, runLog) : '';
+      const repoMap = repoIntelOn
+        ? await budget('repo map', this.buildRepoMapDigest(pull.repoId, runLog), undefined)
+        : undefined;
+      const rankNote = repoIntelOn
+        ? await budget('file rank', this.buildRankNote(pull.repoId, diff, runLog), '')
+        : '';
+      // Enrichment can take a while; honour a Cancel clicked meanwhile before
+      // spending tokens on the model call.
+      if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
 
       const task = taskLine(pull) + rankNote;
 

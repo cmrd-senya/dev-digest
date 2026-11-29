@@ -99,3 +99,30 @@ export function taskLine(pull: PullRow): string {
     `or README claim (e.g. "test fixture", "intentional", "demo", "do not flag").`
   );
 }
+
+/**
+ * Resolve with `fallback` if `work` hasn't settled within `ms`. `onTimeout`
+ * runs once when the budget is exceeded. The underlying work is NOT aborted
+ * (JS promises can't be); its late result or rejection is ignored, so it can
+ * never surface as an unhandled rejection.
+ */
+export async function withTimeout<T>(
+  work: Promise<T>,
+  ms: number,
+  fallback: T,
+  onTimeout?: () => void,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      onTimeout?.();
+      resolve(fallback);
+    }, ms);
+  });
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
