@@ -23,6 +23,8 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Recurring Errors & Fixes
 
+- 2026-11-29: "Removing a style property during rerender (borderColor) when a conflicting property is set (border)": a base style used the `border` shorthand while the active-state style added `borderColor`. Use longhands only (`borderWidth`/`borderStyle`/`borderColor`, `backgroundColor`) in any style that is merged with state overrides; a rerender test with `vi.spyOn(console, "error")` catches it. (`FindingsPanel/SeverityCounters/styles.ts`, `counter`)
+
 ## Session Notes
 
 - 2026-11-29: Run Cost Badge: added `RunCostBadge` (compact/full) to the PR list Cost column, the Review runs header and the trace drawer's COST stat; ported `cost_usd` contract fields into `src/vendor/shared`.

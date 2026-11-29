@@ -46,6 +46,22 @@ describe("SeverityCounters", () => {
     expect(btn("WARNING").style.opacity).toBe("");
   });
 
+  it("switches the active level without React style-collision warnings", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const counts = { CRITICAL: 1, WARNING: 1, SUGGESTION: 1 };
+    const ui = (active: "CRITICAL" | "WARNING" | null) => (
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <SeverityCounters counts={counts} active={active} onToggle={() => {}} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(ui(null));
+    rerender(ui("CRITICAL"));
+    rerender(ui("WARNING"));
+    rerender(ui(null));
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("calls onToggle with the clicked level", () => {
     const { onToggle } = renderCounters();
     fireEvent.click(btn("SUGGESTION"));
