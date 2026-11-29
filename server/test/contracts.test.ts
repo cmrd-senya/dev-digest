@@ -15,6 +15,10 @@ import {
   Settings,
   Repo,
   PrDetail,
+  PrMeta,
+  RunStats,
+  RunSummary,
+  ReviewRecord,
 } from '@devdigest/shared';
 
 /**
@@ -206,5 +210,37 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('run cost fields (Run Cost Badge)', () => {
+  const stats = { duration_ms: 1, tokens_in: 10, tokens_out: 5, findings: 0, grounding: '0/0 passed' };
+  const summary = {
+    run_id: 'r', agent_id: null, agent_name: null, provider: null, model: null, status: 'done',
+    error: null, duration_ms: 1, tokens_in: 10, tokens_out: 5, findings_count: 0, grounding: null,
+    ran_at: null, score: null, blockers: null,
+  };
+  const review = {
+    id: 'v', pr_id: 'p', agent_id: null, run_id: null, kind: 'review', verdict: null, summary: null,
+    score: null, model: null, created_at: '2026-01-01T00:00:00Z', findings: [],
+  };
+  const pr = {
+    number: 1, title: 't', author: 'a', branch: 'b', base: 'main', head_sha: 's',
+    additions: 0, deletions: 0, files_count: 0, status: 'needs_review',
+  };
+
+  it('parses payloads that carry cost', () => {
+    expect(RunStats.parse({ ...stats, cost_usd: 0.0013 }).cost_usd).toBe(0.0013);
+    expect(RunSummary.parse({ ...summary, cost_usd: 0 }).cost_usd).toBe(0);
+    const rv = ReviewRecord.parse({ ...review, cost_usd: 0.01, tokens_in: 10, tokens_out: 5 });
+    expect(rv.tokens_out).toBe(5);
+    expect(PrMeta.parse({ ...pr, cost_usd: null }).cost_usd).toBeNull();
+  });
+
+  it('still parses legacy payloads without cost (old traces / old servers)', () => {
+    expect(RunStats.parse(stats).cost_usd).toBeUndefined();
+    expect(RunSummary.parse(summary).cost_usd).toBeUndefined();
+    expect(ReviewRecord.parse(review).cost_usd).toBeUndefined();
+    expect(PrMeta.parse(pr).cost_usd).toBeUndefined();
   });
 });

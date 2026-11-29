@@ -299,4 +299,107 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
   });
+
+  // ---- Run Cost Badge: cost is persisted from the provider's usage and served
+  // on every GET that feeds a badge; "no data" is null, never 0.
+  describe('run cost', () => {
+    async function runOnce(opts: { structured?: unknown; costUsd?: number | null }) {
+      const llm = new MockLLMProvider('openai', {
+        structured: opts.structured ?? REVIEW_FIXTURE,
+        ...(opts.costUsd !== undefined ? { costUsd: opts.costUsd } : {}),
+      });
+      const app = await buildApp({
+        config: config(),
+        db: pg.handle.db,
+        overrides: { embedder: new MockEmbedder(), git: new MockGitClient({ diff: DIFF }), llm: { openai: llm } },
+      });
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = (
+        await app.inject({
+          method: 'POST',
+          url: '/agents',
+          payload: { name: `Cost-${repoSeq}`, provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+        })
+      ).json();
+      const body = (
+        await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+      ).json();
+      const runId: string = body.runs[0].run_id;
+      await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+      const [row] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+      return { app, llm, repo, pr, runId, row: row! };
+    }
+
+    it('persists the run cost and serves it on runs, reviews, trace and the PR list', async () => {
+      const { app, llm, repo, pr, runId, row } = await runOnce({});
+      expect(row.status).toBe('done');
+
+      // Every LLM call of the run is accounted for, and nothing extra was called
+      // to price it: cost = 0.001 × structured calls made by the review.
+      const calls = llm.calls.filter((c) => c.method === 'completeStructured').length;
+      expect(calls).toBeGreaterThan(0);
+      expect(row.costUsd).toBeCloseTo(0.001 * calls, 6);
+      const cost = row.costUsd!;
+
+      const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
+      expect(runs[0].cost_usd).toBeCloseTo(cost, 6);
+
+      const reviews = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` })).json();
+      expect(reviews[0].cost_usd).toBeCloseTo(cost, 6);
+      expect(reviews[0].tokens_in).toBe(row.tokensIn);
+      expect(reviews[0].tokens_out).toBe(row.tokensOut);
+
+      const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+      expect(trace.stats.cost_usd).toBeCloseTo(cost, 6);
+
+      const pulls = (await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+      const listed = pulls.find((p: { id: string }) => p.id === pr.id);
+      expect(listed.cost_usd).toBeCloseTo(cost, 6);
+      expect(typeof listed.cost_usd).toBe('number');
+      await app.close();
+    });
+
+    it('an unknown model price gives null cost, not 0', async () => {
+      const { app, pr, runId, row } = await runOnce({ costUsd: null });
+      expect(row.status).toBe('done');
+      expect(row.costUsd).toBeNull();
+      const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+      expect(trace.stats.cost_usd).toBeNull();
+      const reviews = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` })).json();
+      expect(reviews[0].cost_usd).toBeNull();
+      await app.close();
+    });
+
+    it('a failed run has null cost', async () => {
+      // A fixture that fails the Review schema makes the mock throw → run fails.
+      const { app, pr, row } = await runOnce({ structured: { nope: true } });
+      expect(row.status).toBe('failed');
+      expect(row.costUsd).toBeNull();
+      const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
+      expect(runs[0].cost_usd).toBeNull();
+      await app.close();
+    });
+
+    it('PR list sums done runs only, scoped to the workspace; no data → null', async () => {
+      const app = await appWith(REVIEW_FIXTURE);
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const { pr: emptyPr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      // Same repo for the "empty" PR so both show in one list call.
+      await pg.handle.db.update(t.pullRequests).set({ repoId: repo.id, number: 483 }).where(eq(t.pullRequests.id, emptyPr.id));
+      const [otherWs] = await pg.handle.db.insert(t.workspaces).values({ name: 'other' }).returning();
+      await pg.handle.db.insert(t.agentRuns).values([
+        { workspaceId, prId: pr.id, status: 'done', costUsd: 0.0125 },
+        { workspaceId, prId: pr.id, status: 'done', costUsd: 0.0005 },
+        { workspaceId, prId: pr.id, status: 'done', costUsd: null },
+        { workspaceId, prId: pr.id, status: 'failed', costUsd: 5 },
+        { workspaceId: otherWs!.id, prId: pr.id, status: 'done', costUsd: 7 },
+        { workspaceId, prId: emptyPr.id, status: 'failed', costUsd: null },
+      ]);
+      const pulls = (await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+      const byId = new Map(pulls.map((p: { id: string; cost_usd: number | null }) => [p.id, p.cost_usd]));
+      expect(byId.get(pr.id)).toBeCloseTo(0.013, 6);
+      expect(byId.get(emptyPr.id)).toBeNull();
+      await app.close();
+    });
+  });
 });

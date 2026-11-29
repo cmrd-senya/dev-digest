@@ -73,3 +73,25 @@ describe("RunHistory — outcome badge", () => {
     expect(screen.getByText("running")).toBeInTheDocument();
   });
 });
+
+describe("RunHistory — usage line", () => {
+  it("a done run shows total tokens and cost", () => {
+    renderRuns([run({ tokens_in: 8212, tokens_out: 907, cost_usd: 0.0013 })]);
+    const el = screen.getByTestId("run-usage");
+    expect(el).toHaveTextContent("9,119 tok · $0.0013");
+    expect(el).toHaveAttribute("title", "$0.0013 · 8,212 in → 907 out");
+  });
+
+  it("a done run without cost data shows a dash, never $0.00", () => {
+    renderRuns([run({ tokens_in: 100, tokens_out: 50, cost_usd: null })]);
+    expect(screen.getByTestId("run-usage")).toHaveTextContent("150 tok · —");
+  });
+
+  it("failed and running runs show no usage line", () => {
+    renderRuns([
+      run({ run_id: "f", status: "failed", error: "boom", tokens_in: 0, tokens_out: 0, cost_usd: null }),
+      run({ run_id: "r", status: "running", tokens_in: null, tokens_out: null }),
+    ]);
+    expect(screen.queryByTestId("run-usage")).not.toBeInTheDocument();
+  });
+});

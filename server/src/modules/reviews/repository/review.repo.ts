@@ -6,6 +6,13 @@ import type { FindingRow, PullRow } from '../../../db/rows.js';
 
 export type ReviewRow = typeof t.reviews.$inferSelect;
 
+/** Usage of the agent run that produced a review (null fields = no data). */
+export interface RunUsage {
+  costUsd: number | null;
+  tokensIn: number | null;
+  tokensOut: number | null;
+}
+
 // ---- reviews + findings ---------------------------------------------------
 
 export async function insertReview(
@@ -58,18 +65,28 @@ export async function insertFindings(
 export async function reviewsForPull(
   db: Db,
   prId: string,
-): Promise<{ review: ReviewRow; findings: FindingRow[] }[]> {
-  const reviews = await db
-    .select()
+): Promise<{ review: ReviewRow; findings: FindingRow[]; usage: RunUsage | null }[]> {
+  // reviews.run_id has no FK to agent_runs, so LEFT JOIN: a review without a
+  // run (summary / imported / run deleted) simply gets no usage.
+  const rows = await db
+    .select({
+      review: t.reviews,
+      costUsd: t.agentRuns.costUsd,
+      tokensIn: t.agentRuns.tokensIn,
+      tokensOut: t.agentRuns.tokensOut,
+      runId: t.agentRuns.id,
+    })
     .from(t.reviews)
+    .leftJoin(t.agentRuns, eq(t.agentRuns.id, t.reviews.runId))
     .where(eq(t.reviews.prId, prId))
     .orderBy(desc(t.reviews.createdAt));
-  if (reviews.length === 0) return [];
-  const ids = reviews.map((r) => r.id);
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.review.id);
   const findings = await db.select().from(t.findings).where(inArray(t.findings.reviewId, ids));
-  return reviews.map((review) => ({
+  return rows.map(({ review, costUsd, tokensIn, tokensOut, runId }) => ({
     review,
     findings: findings.filter((f) => f.reviewId === review.id),
+    usage: runId ? { costUsd: costUsd ?? null, tokensIn: tokensIn ?? null, tokensOut: tokensOut ?? null } : null,
   }));
 }
 

@@ -4,6 +4,7 @@
  */
 import type { Finding } from '@devdigest/shared';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
+import type { RunUsage } from './repository/review.repo.js';
 
 // reduceReviews + sliceDiff live in @devdigest/reviewer-core (pure engine logic
 // shared with the CI runner); re-exported here for backward-compatible imports.
@@ -28,6 +29,10 @@ export interface ReviewDto {
   model: string | null;
   grounding?: string | null;
   created_at: string;
+  /** Usage of the run that produced this review; null = no data. */
+  cost_usd: number | null;
+  tokens_in: number | null;
+  tokens_out: number | null;
   findings: ReviewDtoFinding[];
 }
 
@@ -56,6 +61,7 @@ export function reviewToDto(
   review: ReviewRow,
   findings: FindingRow[],
   agentName?: string | null,
+  usage?: RunUsage | null,
 ): ReviewDto {
   return {
     id: review.id,
@@ -69,6 +75,9 @@ export function reviewToDto(
     score: review.score,
     model: review.model,
     created_at: review.createdAt.toISOString(),
+    cost_usd: usage?.costUsd ?? null,
+    tokens_in: usage?.tokensIn ?? null,
+    tokens_out: usage?.tokensOut ?? null,
     findings: findings.map(findingRowToDto),
   };
 }
