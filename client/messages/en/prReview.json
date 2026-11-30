@@ -99,9 +99,23 @@
       "author": "Author",
       "size": "Size",
       "score": "Score",
+      "findings": "Findings",
       "cost": "Cost",
       "status": "Status",
       "updated": "Updated"
+    },
+    "findings": {
+      "none": "No findings",
+      "previewTitle": "{count, plural, one {# {level} finding} other {# {level} findings}} {runs, plural, one {in this run} other {in the latest # runs}}",
+      "level": {
+        "CRITICAL": "critical",
+        "WARNING": "warning",
+        "SUGGESTION": "suggestion"
+      },
+      "levelLabel": "{count} {level} findings. Show them",
+      "more": "+{count} more — open the PR to see all",
+      "byAgent": "by {agent}",
+      "cellLabel": "Findings by severity"
     },
     "filesCount": "{count} files",
     "errorTitle": "Couldn’t load pull requests",

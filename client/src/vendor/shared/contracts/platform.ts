@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
+import { Severity } from './findings.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -156,6 +157,36 @@ export type Repo = z.infer<typeof Repo>;
 export const PrStatus = z.enum(['needs_review', 'reviewed', 'stale', 'open', 'closed', 'merged']);
 export type PrStatus = z.infer<typeof PrStatus>;
 
+/** One finding in the PR list's hover preview (rationale truncated by the API). */
+export const PrFindingPreview = z.object({
+  id: z.string(),
+  severity: Severity,
+  title: z.string(),
+  category: z.string(),
+  file: z.string(),
+  start_line: z.number().int(),
+  end_line: z.number().int(),
+  confidence: z.number(),
+  rationale: z.string(),
+  agent_name: z.string().nullish(),
+});
+export type PrFindingPreview = z.infer<typeof PrFindingPreview>;
+
+/**
+ * Per-severity counts summed over the latest review of each agent on a PR, plus a
+ * capped preview of those findings (PR list FINDINGS column + hover).
+ */
+export const PrFindingsSummary = z.object({
+  CRITICAL: z.number().int(),
+  WARNING: z.number().int(),
+  SUGGESTION: z.number().int(),
+  /** How many latest reviews (one per agent) were summed. */
+  runs: z.number().int(),
+  /** Severity-then-confidence ordered, capped per severity by the API (counts are not). */
+  preview: z.array(PrFindingPreview),
+});
+export type PrFindingsSummary = z.infer<typeof PrFindingsSummary>;
+
 export const PrMeta = z.object({
   id: z.string().nullish(),
   number: z.number().int(),
@@ -174,8 +205,11 @@ export const PrMeta = z.object({
   score: z.number().int().nullish(),
   // Total USD cost of the PR's completed runs (list endpoint only; null = no data).
   cost_usd: z.number().nullish(),
+  // Findings of the latest review of each agent (list endpoint only; null = never reviewed).
+  findings: PrFindingsSummary.nullish(),
 });
 export type PrMeta = z.infer<typeof PrMeta>;
+
 
 export const PrFile = z.object({
   path: z.string(),
