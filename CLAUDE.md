@@ -20,6 +20,9 @@ diff, store grounded findings. This file is a map; details live in the linked do
 | `reviewer-core/` | Pure review engine: diff -> prompt -> LLM -> grounded findings (npm) |
 | `e2e/` | Browser flows as JSON specs (npm) |
 | `server/src/vendor/shared/` | Zod contracts, imported as `@devdigest/shared` |
+| `<package>/docs/README.md` | Code map of that package: where each concern lives, main data flows |
+| `<package>/specs/` | Feature specs scoped to that package (in `e2e/`, `specs/` holds the browser flows) |
+| `docs/features/` | Specs of features that span packages, linked from each package's `specs/README.md` |
 
 ## Commands
 
@@ -92,8 +95,12 @@ Read the matching doc before starting the task; do not guess from memory.
 - Writing or moving tests, or editing a CI workflow: read `TESTING.md`; for an e2e
   flow read `e2e/README.md`.
 - Editing a built-in agent prompt or choosing a model: read `docs/agent-prompts/README.md`.
-- Before editing a package: read its `LEARNINGS.md` if one exists and treat it as
-  high-confidence guidance unless told otherwise.
+- Before editing a package: read its `docs/README.md` (code map) and its
+  `LEARNINGS.md`, and treat the learnings as high-confidence guidance unless told
+  otherwise.
+- Before starting a feature: write its spec first, in `<package>/specs/<feature>/`
+  when one package changes, or in `docs/features/<feature>/` when several do, and
+  link it from each affected package's `specs/README.md`.
 - After a non-trivial task: run the `engineering-insights` skill to append what was
   learned to that package's `LEARNINGS.md`. Do not skip this step.
 
