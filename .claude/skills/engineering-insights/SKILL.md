@@ -48,19 +48,24 @@ do not write filler.
 One bullet per learning, in the section it belongs to:
 
 ```
-- YYYY-MM-DD: <what to do or avoid>, because <the cause or the failure it produces>. (`path/to/file.ts`, `symbolName`)
+- YYYY-MM-DD: <what to do or avoid>, because <the cause or the failure it produces>. (`path/to/file.ts:LINE`, `symbolName`)
 ```
 
 - The entry must be usable cold: a reader with no memory of this session knows what
   to do and where. Name the function, command, flag, limit or error text.
 - Give the reason. A rule without its cause cannot be judged when the code changes.
-- Point at a file and a symbol as evidence. Add a line number only if there is no
-  symbol to name, since line numbers go stale.
+- Point at the evidence as `path:line` plus the symbol: the line number makes the
+  reference clickable and shows exactly where to look; the symbol finds the spot
+  again after the line moves. Paths are relative to the package root. Get the line
+  with `grep -n` right before writing, never from memory. For a test, point at the
+  `it(...)` / helper line. For an entry about a command or a tool with no code
+  location, write `(no code location)` instead.
 - One or two sentences. Use today's date.
 
 | Bad | Good |
 |---|---|
-| Promises can be tricky. | `Promise.all()` in the ingest pipeline times out past 30 items; use `Promise.allSettled()` in batches of 10. (`ingest/run.ts`, `ingestAll`) |
+| Promises can be tricky. | `Promise.all()` in the ingest pipeline times out past 30 items; use `Promise.allSettled()` in batches of 10. (`ingest/run.ts:42`, `ingestAll`) |
+| Fixed the regex. (`extract.ts`) | A regex alternation whose branches both match `\\` backtracks exponentially; exclude the char from the second branch. (`src/adapters/codeindex/extract.ts:39`, `sanitizeLine`) |
 | Be careful with shared types. | A contract changed in `server/src/vendor/shared` is not seen by the web app until it is copied to `client/src/vendor/shared`; the two are separate files. |
 
 Sections, in this order:
@@ -78,6 +83,9 @@ Sections, in this order:
 
 - Add each entry at the end of its section. Do not edit, reorder, merge or delete
   existing entries, including ones that look wrong or outdated.
+- One exception: you may refresh the `:LINE` of an existing entry's reference (or add
+  a missing one) when the code moved, as long as the symbol still matches. Change
+  nothing else in that entry.
 - If a new learning contradicts an existing entry, append the new one ending with
   `Supersedes the YYYY-MM-DD entry on <topic>.` and tell the user about the conflict.
 - If the learning is already recorded, do not add it again.

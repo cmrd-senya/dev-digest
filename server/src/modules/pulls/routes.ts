@@ -1,13 +1,20 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
+import type {
+  PrMeta,
+  PrDetail,
+  GitHubClient,
+  PrReviewComment,
+  PrFindingsSummary,
+} from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { deriveReviewStatus } from './status.js';
+import { latestReviewIdsByPr, summarizeFindings } from './findings.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -111,21 +118,67 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review SCORE per PR for the list's score ring. Computed on read
-    // from reviews (no FK denorm); the list is small, so one IN-query + JS
-    // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
-    // not surfaced on the list — findings live on the PR detail page.)
+    // Latest-review SCORE per PR for the list's score ring, and the FINDINGS
+    // column: per-severity counts summed over the latest review of EACH agent,
+    // plus a capped hover preview. Computed on read from reviews (no FK denorm):
+    // one newest-first reviews query + one findings IN-query, grouped in JS.
     const prIds = rows.map((r) => r.id);
     const latestReviewByPr = new Map<string, { score: number | null }>();
+    const findingsByPr = new Map<string, PrFindingsSummary>();
     if (prIds.length > 0) {
       const reviewRows = await container.db
-        .select({ prId: t.reviews.prId, score: t.reviews.score })
+        .select({
+          id: t.reviews.id,
+          prId: t.reviews.prId,
+          agentId: t.reviews.agentId,
+          score: t.reviews.score,
+        })
         .from(t.reviews)
-        .where(and(inArray(t.reviews.prId, prIds), eq(t.reviews.kind, 'review')))
-        .orderBy(desc(t.reviews.createdAt));
+        .where(
+          and(
+            eq(t.reviews.workspaceId, workspaceId),
+            inArray(t.reviews.prId, prIds),
+            eq(t.reviews.kind, 'review'),
+          ),
+        )
+        .orderBy(desc(t.reviews.createdAt), desc(t.reviews.id));
       // Rows are newest-first → first seen per PR is the latest review.
       for (const rv of reviewRows) {
         if (!latestReviewByPr.has(rv.prId)) latestReviewByPr.set(rv.prId, { score: rv.score });
+      }
+
+      const latestIdsByPr = latestReviewIdsByPr(reviewRows);
+      const latestIds = [...latestIdsByPr.values()].flat();
+      const findingRows =
+        latestIds.length === 0
+          ? []
+          : await container.db
+              .select({
+                id: t.findings.id,
+                reviewId: t.findings.reviewId,
+                severity: t.findings.severity,
+                title: t.findings.title,
+                category: t.findings.category,
+                file: t.findings.file,
+                startLine: t.findings.startLine,
+                endLine: t.findings.endLine,
+                confidence: t.findings.confidence,
+                rationale: t.findings.rationale,
+                agentName: t.agents.name,
+              })
+              .from(t.findings)
+              .innerJoin(t.reviews, eq(t.reviews.id, t.findings.reviewId))
+              .leftJoin(t.agents, eq(t.agents.id, t.reviews.agentId))
+              .where(inArray(t.findings.reviewId, latestIds));
+      const findingsByReview = new Map<string, typeof findingRows>();
+      for (const f of findingRows) {
+        const list = findingsByReview.get(f.reviewId) ?? [];
+        list.push(f);
+        findingsByReview.set(f.reviewId, list);
+      }
+      for (const [prId, ids] of latestIdsByPr) {
+        const prFindings = ids.flatMap((id) => findingsByReview.get(id) ?? []);
+        findingsByPr.set(prId, summarizeFindings(ids, prFindings));
       }
     }
 
@@ -178,6 +231,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         updated_at: r.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
         cost_usd: costByPr.get(r.id) ?? null,
+        findings: findingsByPr.get(r.id) ?? null,
       };
     });
   });

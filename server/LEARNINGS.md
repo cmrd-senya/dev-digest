@@ -6,31 +6,33 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## What Works
 
-- 2026-11-29: To test a failed review run, give `MockLLMProvider` a `structured` fixture that fails the Review schema (e.g. `{ nope: true }`). `completeStructured` then throws and the run ends `status='failed'`, with no special mock needed. (`test/reviews.it.test.ts`, `runOnce`)
+- 2026-11-29: To test a failed review run, give `MockLLMProvider` a `structured` fixture that fails the Review schema (e.g. `{ nope: true }`). `completeStructured` then throws and the run ends `status='failed'`, with no special mock needed. (`test/reviews.it.test.ts:307`, `runOnce`)
 - 2026-11-29: When the API hangs (100% CPU, `/health` times out), find the hot code by sending `kill -USR1 <pid>` to the tsx child to open the inspector on 127.0.0.1:9229, then over its WebSocket call `Debugger.pause` and `Debugger.evaluateOnCallFrame`. The pause interrupts even a busy synchronous loop and shows the stack plus local variables (it found the 133-backslash line). Restart the server afterwards to close the port.
 
 ## What Doesn't Work
 
-- 2026-11-29: Do not return Postgres `SUM()` of a `numeric` column as-is. pg sends it back as a string even when the column is declared with `mode: 'number'`. Cast it in SQL and map it: ``sql<number>`sum(${col})::float8`.mapWith(Number)``. (`src/modules/pulls/routes.ts`, PR cost query)
-- 2026-11-29: Never write a regex alternation where both branches can consume the same character, such as `(?:\\.|.)*` inside a quoted-string pattern. A run of N backslashes with no closing quote backtracks about Fibonacci(N) ways, and 133 of them froze the API's event loop forever during a review. Exclude the character from the second branch: `(?:\\.|(?!\1)[^\\])*`. (`src/adapters/codeindex/extract.ts`, `sanitizeLine`)
-- 2026-11-29: `withTimeout` / `Promise.race` cannot interrupt synchronous CPU work. It only stops waiting on async work that keeps yielding, so a hot regex still blocks the whole process. Fix the hot code itself; the enrichment time budget only covers slow but async steps. (`src/modules/reviews/helpers.ts`, `withTimeout`)
+- 2026-11-29: Do not return Postgres `SUM()` of a `numeric` column as-is. pg sends it back as a string even when the column is declared with `mode: 'number'`. Cast it in SQL and map it: ``sql<number>`sum(${col})::float8`.mapWith(Number)``. (`src/modules/pulls/routes.ts:194`, PR cost query)
+- 2026-11-29: Never write a regex alternation where both branches can consume the same character, such as `(?:\\.|.)*` inside a quoted-string pattern. A run of N backslashes with no closing quote backtracks about Fibonacci(N) ways, and 133 of them froze the API's event loop forever during a review. Exclude the character from the second branch: `(?:\\.|(?!\1)[^\\])*`. (`src/adapters/codeindex/extract.ts:39`, `sanitizeLine`)
+- 2026-11-29: `withTimeout` / `Promise.race` cannot interrupt synchronous CPU work. It only stops waiting on async work that keeps yielding, so a hot regex still blocks the whole process. Fix the hot code itself; the enrichment time budget only covers slow but async steps. (`src/modules/reviews/helpers.ts:109`, `withTimeout`)
 
 ## Codebase Patterns
 
-- 2026-11-29: Run cost (`agent_runs.cost_usd`) uses `null` for "no data" (unknown model price, failed or cancelled run, rows from before the column existed) and never `0`, because `0` is a real value for free models and the UI shows `—` only for null. Write `costUsd: null` on every failure path of `completeAgentRun`. (`src/modules/reviews/run-executor.ts`, `failAll` / catch branch)
-- 2026-11-29: `MockLLMProvider` takes `costUsd` (default `0.001`; pass `null` to simulate a model with no known price). Use it instead of a custom mock when a test needs the cost path. (`src/adapters/mocks.ts`, `MockLLMOptions.costUsd`)
+- 2026-11-29: Run cost (`agent_runs.cost_usd`) uses `null` for "no data" (unknown model price, failed or cancelled run, rows from before the column existed) and never `0`, because `0` is a real value for free models and the UI shows `—` only for null. Write `costUsd: null` on every failure path of `completeAgentRun`. (`src/modules/reviews/run-executor.ts:75`, `failAll` / catch branch)
+- 2026-11-29: `MockLLMProvider` takes `costUsd` (default `0.001`; pass `null` to simulate a model with no known price). Use it instead of a custom mock when a test needs the cost path. (`src/adapters/mocks.ts:57`, `MockLLMOptions.costUsd`)
+- 2026-11-30: The PR-list aggregates (`score`, `cost_usd`, `findings`) are queried directly in the `GET /repos/:id/pulls` handler, not through a service/repository as `server/CLAUDE.md` asks; this predates the findings column, which followed the local pattern. Keep the logic pure in `modules/pulls/findings.ts` (unit-tested without Docker in `test/pulls-findings.test.ts`) and extract `pulls/repository.ts` before adding another aggregate. (`src/modules/pulls/routes.ts:127`, `findingsByPr`)
 
 ## Tool & Library Notes
 
-- 2026-11-29: Declare Drizzle `numeric` columns with `mode: 'number'` (`numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' })`), or Drizzle 0.45 types and returns them as `string`. (`src/db/schema/runs.ts`, `agentRuns.costUsd`)
+- 2026-11-29: Declare Drizzle `numeric` columns with `mode: 'number'` (`numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' })`), or Drizzle 0.45 types and returns them as `string`. (`src/db/schema/runs.ts:22`, `agentRuns.costUsd`)
 
 ## Recurring Errors & Fixes
 
-- 2026-11-29: A run that is "stuck" in the Live Log with nothing after "Resolving <provider> provider done" is blocked in repo-intel enrichment (callers digest, repo map, file rank). Earlier runs that show "error" with no message and no duration were reaped at boot by `reapStaleRunningRuns` after a restart; since this date they carry `REAPED_RUN_ERROR`. (`src/modules/reviews/repository/run.repo.ts`)
+- 2026-11-29: A run that is "stuck" in the Live Log with nothing after "Resolving <provider> provider done" is blocked in repo-intel enrichment (callers digest, repo map, file rank). Earlier runs that show "error" with no message and no duration were reaped at boot by `reapStaleRunningRuns` after a restart; since this date they carry `REAPED_RUN_ERROR`. (`src/modules/reviews/repository/run.repo.ts:107`, `reapStaleRunningRuns`)
 
 ## Session Notes
 
 - 2026-11-29: Run Cost Badge: persisted `costUsd` from `runReview` into `agent_runs.cost_usd` (migration 0010) and returned it on `/pulls/:id/runs`, `/pulls/:id/reviews`, `/runs/:id/trace` and `/repos/:id/pulls`. Spec: `docs/features/run-cost-badge/`.
 - 2026-11-29: Fixed reviews hanging on portrait-pics PR #4920: rewrote the `sanitizeLine` regex so it can't backtrack exponentially, skipped lines over 2,000 chars in the reference scan, made `references()` pre-filter files with rg, added a 20s budget to each enrichment step, and gave reaped runs an error message.
+- 2026-11-30: PR Findings Column: `GET /repos/:id/pulls` returns `findings` (severity counts summed over the latest review of each agent + a 20-item preview) via one extra `IN` query; `latestReviewIdsByPr` / `summarizeFindings` in `modules/pulls/findings.ts`. Spec: `docs/features/pr-findings-column/`.
 
 ## Open Questions

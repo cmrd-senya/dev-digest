@@ -243,4 +243,32 @@ describe('run cost fields (Run Cost Badge)', () => {
     expect(ReviewRecord.parse(review).cost_usd).toBeUndefined();
     expect(PrMeta.parse(pr).cost_usd).toBeUndefined();
   });
+
+  it('PrMeta.findings: parses a summary, null, and its absence; rejects unknown severities', () => {
+    const findings = {
+      CRITICAL: 1,
+      WARNING: 0,
+      SUGGESTION: 0,
+      runs: 1,
+      preview: [
+        {
+          id: 'f1',
+          severity: 'CRITICAL',
+          title: 'Hardcoded secret',
+          category: 'security',
+          file: 'src/config.ts',
+          start_line: 12,
+          end_line: 12,
+          confidence: 0.97,
+          rationale: 'A key is committed.',
+          agent_name: null,
+        },
+      ],
+    };
+    expect(PrMeta.parse({ ...pr, findings }).findings).toEqual(findings);
+    expect(PrMeta.parse({ ...pr, findings: null }).findings).toBeNull();
+    expect(PrMeta.parse(pr).findings).toBeUndefined();
+    const bad = { ...findings, preview: [{ ...findings.preview[0], severity: 'INFO' }] };
+    expect(PrMeta.safeParse({ ...pr, findings: bad }).success).toBe(false);
+  });
 });

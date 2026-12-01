@@ -416,4 +416,71 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       await app.close();
     });
   });
+
+  describe('PR list findings column', () => {
+    async function agent(name: string) {
+      const [a] = await pg.handle.db
+        .insert(t.agents)
+        .values({ workspaceId, name, provider: 'openai', model: 'gpt-x', systemPrompt: 'review' })
+        .returning();
+      return a!;
+    }
+    async function review(prId: string, agentId: string | null, at: string, severities: string[]) {
+      const [rv] = await pg.handle.db
+        .insert(t.reviews)
+        .values({ workspaceId, prId, agentId, kind: 'review', score: 50, createdAt: new Date(at) })
+        .returning();
+      if (severities.length > 0) {
+        await pg.handle.db.insert(t.findings).values(
+          severities.map((severity, i) => ({
+            reviewId: rv!.id,
+            file: 'src/config.ts',
+            startLine: 10 + i,
+            endLine: 10 + i,
+            severity,
+            category: 'security',
+            title: `${severity} ${i}`,
+            rationale: 'because',
+            confidence: 0.9,
+          })),
+        );
+      }
+      return rv!;
+    }
+
+    it('sums the latest review of each agent; never reviewed → null', async () => {
+      const app = await appWith(REVIEW_FIXTURE);
+      const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const { pr: fresh } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      await pg.handle.db.update(t.pullRequests).set({ repoId: repo.id, number: 484 }).where(eq(t.pullRequests.id, fresh.id));
+      const security = await agent('Security Reviewer');
+      const general = await agent('General Reviewer');
+
+      // Security: an older run with 3 criticals is superseded by a newer one.
+      await review(pr.id, security.id, '2026-11-01T10:00:00Z', ['CRITICAL', 'CRITICAL', 'CRITICAL']);
+      await review(pr.id, security.id, '2026-11-02T10:00:00Z', ['CRITICAL', 'WARNING']);
+      // General: one run with a suggestion; an agentless legacy review counts too.
+      await review(pr.id, general.id, '2026-11-01T12:00:00Z', ['SUGGESTION']);
+      await review(pr.id, null, '2026-10-30T09:00:00Z', ['WARNING']);
+      // A summary review is not a review run.
+      await pg.handle.db.insert(t.reviews).values({ workspaceId, prId: pr.id, kind: 'summary' });
+
+      const pulls = (await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+      const listed = pulls.find((p: { id: string }) => p.id === pr.id);
+      expect(listed.findings).toMatchObject({ CRITICAL: 1, WARNING: 2, SUGGESTION: 1, runs: 3 });
+      expect(listed.findings.preview.map((f: { severity: string }) => f.severity)).toEqual([
+        'CRITICAL',
+        'WARNING',
+        'WARNING',
+        'SUGGESTION',
+      ]);
+      expect(listed.findings.preview[0]).toMatchObject({
+        agent_name: 'Security Reviewer',
+        file: 'src/config.ts',
+        start_line: 10,
+      });
+      expect(pulls.find((p: { id: string }) => p.id === fresh.id).findings).toBeNull();
+      await app.close();
+    });
+  });
 });
