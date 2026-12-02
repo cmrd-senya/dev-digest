@@ -19,9 +19,13 @@ Conventions for code under `client/`. The route map and the API each page uses a
 ## Components
 
 - `src/app/**/page.tsx` stays thin. Feature logic goes in a colocated
-  `_components/<Name>/` folder: `<Name>.tsx`, `<Name>.test.tsx`, `index.ts`, plus
+  `_components/<Name>/` folder: `<Name>.tsx`, `<Name>.test.tsx`, plus
   `helpers.ts` / `constants.ts` / `styles.ts` as needed. Follow
   `src/app/agents/_components/AgentCard/` as the reference shape.
+- No barrel files: do not add `index.ts` re-exports or `export *`. Import the
+  defining file (`./_components/PRRow/PRRow`, `@/lib/hooks/reviews`). Existing
+  `index.ts` files are legacy; remove them only in a dedicated refactor. Where code
+  goes and when to move it: the `react-code-organization` skill.
 - Import UI only from the `@devdigest/ui` barrel, never from a file inside
   `src/vendor/ui/`. Check the barrel for an existing primitive before writing one.
 - Styles are typed `CSSProperties` objects in `styles.ts` that use the CSS variables

@@ -22,6 +22,8 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-29: Iterate severity levels with `SEVERITY_LEVELS` (contract enum `CRITICAL|WARNING|SUGGESTION`), not `Object.keys(SEV)`, because the UI token map `SEV` also has `INFO`, which no finding can have. (`FindingsPanel/constants.ts:21`, `SEVERITY_LEVELS`)
 - 2026-11-30: A popover rendered with `createPortal` still bubbles React synthetic events to its React ancestors, so a click inside the PR-list preview reached `PRRow`'s `onClick` and navigated. Stop propagation on the portal root as well as on the trigger. (`pulls/_components/FindingsCell/FindingsPreview.tsx:43`, `FindingsPreview`)
 
+- 2026-12-02: When removing a legacy component `index.ts`, check for default imports before switching importers to the source file: 20 of these barrels re-export `X as default`, and some callers rely on it (`import RunTraceDrawer from "./_components/RunTraceDrawer"`). Pointing such an import at `RunTraceDrawer.tsx` breaks unless that file also has a default export, so change it to a named import. (`src/app/repos/[repoId]/pulls/[number]/page.tsx:17`, `RunTraceDrawer`)
+
 ## Tool & Library Notes
 
 ## Recurring Errors & Fixes
@@ -33,5 +35,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-29: Run Cost Badge: added `RunCostBadge` (compact/full) to the PR list Cost column, the Review runs header and the trace drawer's COST stat; ported `cost_usd` contract fields into `src/vendor/shared`.
 - 2026-11-29: Severity Counters: added `SeverityCounters` (count + toggle filter per severity) to `FindingsPanel`, client-only; `visibleFindings` takes an optional severity. Spec and plan in `specs/severity-counters/`.
 - 2026-11-30: PR Findings Column: added `FindingsCell` + `FindingsPreview` (portal hover card) to the PR list, fed by the new `PrMeta.findings`. Spec: `docs/features/pr-findings-column/`. Also added `docs/` and `specs/` to the package.
+- 2026-12-02: React Code Organization: researched sources (`docs/research/react-frontend-architecture/`) and added the `react-code-organization` skill; new code adds no `index.ts` barrels.
 
 ## Open Questions

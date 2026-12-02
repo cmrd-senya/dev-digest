@@ -10,7 +10,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Concern | Path |
 |---|---|
 | Pages (App Router, thin) | `src/app/**/page.tsx` |
-| Feature components | `src/app/**/_components/<Name>/` (`<Name>.tsx`, test, `helpers.ts`, `styles.ts`, `index.ts`) |
+| Feature components | `src/app/**/_components/<Name>/` (`<Name>.tsx`, test, `helpers.ts`, `styles.ts`; older folders also have a legacy `index.ts`) |
 | PR list (`/repos/:repoId/pulls`) | `src/app/repos/[repoId]/pulls/` → `PRRow`, `FindingsCell`, `RunCostBadge`, `constants.ts` (`COLUMN_KEYS`, `GRID`) |
 | PR detail | `src/app/repos/[repoId]/pulls/[number]/` → `_components/` (tabs, review runs, findings, trace drawer) |
 | HTTP client | `src/lib/api.ts` (`api`, `apiFetch`); components never call `fetch` |
