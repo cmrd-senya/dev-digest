@@ -123,3 +123,33 @@ describe("FindingsPanel severity counters", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 });
+
+describe("FindingsPanel keyboard shortcuts", () => {
+  it("accepts the focused finding with a and dismisses it with d", () => {
+    renderWithIntl(<FindingsPanel findings={MIXED} prId="pr1" />);
+    fireEvent.keyDown(window, { key: "a" });
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "c1", action: "accept", prId: "pr1" });
+    fireEvent.keyDown(window, { key: "j" });
+    fireEvent.keyDown(window, { key: "d" });
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "c2", action: "dismiss", prId: "pr1" });
+  });
+
+  it("ignores Ctrl/Cmd+A (select all)", () => {
+    renderWithIntl(<FindingsPanel findings={MIXED} prId="pr1" />);
+    fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "a", metaKey: true });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("acts only in the panel whose shortcuts are enabled", () => {
+    renderWithIntl(
+      <>
+        <FindingsPanel findings={[finding("x1", "CRITICAL", "Run one")]} prId="pr1" shortcutsEnabled={false} />
+        <FindingsPanel findings={[finding("y1", "CRITICAL", "Run two")]} prId="pr1" />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: "a" });
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith({ findingId: "y1", action: "accept", prId: "pr1" });
+  });
+});

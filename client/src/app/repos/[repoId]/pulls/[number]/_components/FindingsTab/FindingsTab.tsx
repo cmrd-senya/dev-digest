@@ -71,6 +71,11 @@ export function FindingsTab({
     setTarget((p) => ({ runId, n: (p?.n ?? 0) + 1 }));
   }, []);
 
+  // Only one run's findings own the keyboard shortcuts: the one the user opened
+  // or clicked last, else the newest run (the one open by default).
+  const [activeReviewId, setActiveReviewId] = React.useState<string | null>(null);
+  const keyboardReviewId = runs.some((r) => r.id === activeReviewId) ? activeReviewId : (runs[0]?.id ?? null);
+
   return (
     <section>
       {liveRunIds.length > 0 && (
@@ -164,6 +169,8 @@ export function FindingsTab({
             headSha={headSha}
             targetRunId={target?.runId ?? null}
             targetNonce={target?.n ?? 0}
+            active={review.id === keyboardReviewId}
+            onActivate={() => setActiveReviewId(review.id)}
           />
         ))
       )}

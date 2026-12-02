@@ -10,7 +10,7 @@ import type { FindingRecord, Severity } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
 import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
 import { KEY_TO_ACTION } from "./constants";
-import { countBySeverity, visibleFindings } from "./helpers";
+import { countBySeverity, shouldHandleShortcut, visibleFindings } from "./helpers";
 import { SeverityCounters } from "./SeverityCounters";
 import { s } from "./styles";
 
@@ -19,11 +19,15 @@ export function FindingsPanel({
   prId,
   repoFullName,
   headSha,
+  shortcutsEnabled = true,
 }: {
   findings: FindingRecord[];
   prId: string;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** Keyboard shortcuts listen on `window`, so when several panels are mounted
+   *  (one per review run) only the active one may enable them. */
+  shortcutsEnabled?: boolean;
 }) {
   const t = useTranslations("prReview");
   const action = useFindingAction();
@@ -47,9 +51,9 @@ export function FindingsPanel({
 
   // j/k navigation + a/d shortcuts on the focused finding (keyboard).
   React.useEffect(() => {
+    if (!shortcutsEnabled) return;
     const handler = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (!shouldHandleShortcut(e)) return;
       if (e.key === "j") setFocusIdx((i) => Math.min(i + 1, shown.length - 1));
       else if (e.key === "k") setFocusIdx((i) => Math.max(i - 1, 0));
       else if (KEY_TO_ACTION[e.key] && shown[focusIdx]) {
@@ -58,7 +62,7 @@ export function FindingsPanel({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [shown, focusIdx, action, prId]);
+  }, [shortcutsEnabled, shown, focusIdx, action, prId]);
 
   return (
     <div>

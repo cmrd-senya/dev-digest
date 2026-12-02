@@ -32,6 +32,8 @@ export function ReviewRunAccordion({
   headSha,
   targetRunId = null,
   targetNonce = 0,
+  active = true,
+  onActivate,
 }: {
   review: ReviewRecord;
   prId: string;
@@ -42,12 +44,22 @@ export function ReviewRunAccordion({
    *  (driven from the Timeline: clicking an agent name navigates here). */
   targetRunId?: string | null;
   targetNonce?: number;
+  /** Whether this run's findings own the j/k/a/d keyboard shortcuts. Only one
+   *  run on the page may be active, or one keypress acts on every open run. */
+  active?: boolean;
+  /** Called when the user opens or interacts with this run. */
+  onActivate?: () => void;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const toggle = () => {
+    if (!open) onActivate?.();
+    setOpen((o) => !o);
+  };
   React.useEffect(() => {
     if (review.run_id && review.run_id === targetRunId) {
       setOpen(true);
+      onActivate?.();
       rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,9 +85,9 @@ export function ReviewRunAccordion({
       <div
         role="button"
         tabIndex={0}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") setOpen((o) => !o);
+          if (e.key === "Enter" || e.key === " ") toggle();
         }}
         style={{
           width: "100%",
@@ -144,7 +156,7 @@ export function ReviewRunAccordion({
       </div>
 
       {open && (
-        <div style={{ padding: "0 16px 16px" }}>
+        <div style={{ padding: "0 16px 16px" }} onPointerDownCapture={onActivate} onFocusCapture={onActivate}>
           {review.verdict && (
             <div style={{ marginBottom: 16 }}>
               <VerdictBanner
@@ -162,6 +174,7 @@ export function ReviewRunAccordion({
             prId={prId}
             repoFullName={repoFullName}
             headSha={headSha}
+            shortcutsEnabled={active}
           />
         </div>
       )}

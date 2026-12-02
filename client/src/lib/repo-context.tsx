@@ -15,10 +15,17 @@ const RepoCtx = React.createContext<{
   reposLoaded: boolean;
 }>({ repoId: null, setRepoId: () => {}, repos: [], activeRepo: null, reposLoaded: false });
 
-function repoIdFromPath(pathname: string | null): string | null {
+export function repoIdFromPath(pathname: string | null): string | null {
   if (!pathname) return null;
   const m = pathname.match(/^\/repos\/([^/]+)/);
-  return m ? decodeURIComponent(m[1]!) : null;
+  if (!m) return null;
+  // A malformed escape (`/repos/%E0`) makes decodeURIComponent throw, and this
+  // runs in the provider that wraps every page: keep the raw segment instead.
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return m[1]!;
+  }
 }
 
 export function RepoProvider({ children }: { children: React.ReactNode }) {

@@ -53,6 +53,17 @@ describe("ReviewRunAccordion run cost", () => {
     expect(screen.getByText("Two critical exposures.")).toBeInTheDocument();
   });
 
+  it("reports activation when the run is opened, not when it is closed", () => {
+    const onActivate = vi.fn();
+    renderWithIntl(<ReviewRunAccordion review={REVIEW} prId="pr1" onActivate={onActivate} />);
+    // Once open, the verdict banner repeats the agent name: the header comes first.
+    const header = () => screen.getAllByText("Security Reviewer")[0]!;
+    fireEvent.click(header());
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    fireEvent.click(header());
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
   it("a review without run cost data shows a dash", () => {
     renderWithIntl(<ReviewRunAccordion review={{ ...REVIEW, cost_usd: null }} prId="pr1" />);
     expect(screen.getByTestId("run-cost")).toHaveTextContent("—");

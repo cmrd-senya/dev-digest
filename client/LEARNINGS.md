@@ -12,6 +12,8 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-11-29: Do not query a toggle button by an end-anchored accessible name like `/CRITICAL$/` when its `aria-label` changes with state ("Filter by CRITICAL" vs "Clear CRITICAL filter"): the query stops matching once the button is active. Scope with `within(getByRole("group", { name }))` and match `\bLEVEL\b`. (`FindingsPanel/FindingsPanel.test.tsx:58`, `counter`)
 - 2026-11-30: Do not edit `messages/en/prReview.json` by matching a leaf line alone: `"filesCount": "{count} files"` exists in both `smartDiff` and `list`, so a first-match insert put the PR-list strings under `smartDiff` and `t("list.findings.*")` would have failed. Anchor on the parent object's keys. (`messages/en/prReview.json:114`, `list.filesCount`)
+- 2026-12-02: Do not attach a `window` keydown listener inside a component that is mounted once per list item: `FindingsPanel` renders once per review run, so one `a` press accepted the focused finding in every open run. The parent picks a single active instance (`FindingsTab` → `ReviewRunAccordion active` → `shortcutsEnabled`) and only that one listens. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:54`, `shortcutsEnabled`)
+- 2026-12-02: Do not save a form by sending every field it copied into `useState` on mount: a value changed elsewhere meanwhile (the agent list's `enabled` toggle) is reverted on Save. Send only `changedFields(initial, draft)`, and keep fields that other UI can change (like `enabled`) out of the draft, saved on toggle. (`src/app/agents/[id]/_components/AgentEditor/_components/ConfigTab/helpers.ts:30`, `changedFields`)
 
 ## Codebase Patterns
 
@@ -26,9 +28,12 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Tool & Library Notes
 
+- 2026-12-02: jsdom does not derive `isContentEditable` from the `contenteditable` attribute (it stays `false`), so a test of contenteditable handling must stub it with `Object.defineProperty(el, "isContentEditable", { value: true })`. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.test.ts:30`, `shouldHandleShortcut`)
+
 ## Recurring Errors & Fixes
 
 - 2026-11-29: "Removing a style property during rerender (borderColor) when a conflicting property is set (border)": a base style used the `border` shorthand while the active-state style added `borderColor`. Use longhands only (`borderWidth`/`borderStyle`/`borderColor`, `backgroundColor`) in any style that is merged with state overrides; a rerender test with `vi.spyOn(console, "error")` catches it. (`FindingsPanel/SeverityCounters/styles.ts:14`, `counter`)
+- 2026-12-02: "Updating a style property during rerender (borderColor) when a conflicting property is set (borderLeftColor)": `borderColor` is itself a shorthand of the four side colors, so it cannot be combined with `borderLeftColor` either. When one side differs, set all four per-side colors (`borderTopColor`, `borderRightColor`, `borderBottomColor`, `borderLeftColor`). Supersedes the 2026-11-29 entry on border longhands (which lists `borderColor` as safe). (`src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:11`, `card`)
 
 ## Session Notes
 
@@ -36,5 +41,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-29: Severity Counters: added `SeverityCounters` (count + toggle filter per severity) to `FindingsPanel`, client-only; `visibleFindings` takes an optional severity. Spec and plan in `specs/severity-counters/`.
 - 2026-11-30: PR Findings Column: added `FindingsCell` + `FindingsPreview` (portal hover card) to the PR list, fed by the new `PrMeta.findings`. Spec: `docs/features/pr-findings-column/`. Also added `docs/` and `specs/` to the package.
 - 2026-12-02: React Code Organization: researched sources (`docs/research/react-frontend-architecture/`) and added the `react-code-organization` skill; new code adds no `index.ts` barrels.
+- 2026-12-02: Client P0 fixes from `docs/audits/2026-12-02-best-practices/`: shortcuts scoped to one active run and ignoring chords; ConfigTab saves only changed fields and toggles `enabled` directly; trace drawer gets `running`; `parsePatch` skips `\ No newline`; `repoIdFromPath` survives malformed escapes; FindingCard border warning fixed.
 
 ## Open Questions

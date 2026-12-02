@@ -173,7 +173,11 @@ export default function PRDetailPage() {
 
       {prId && traceRunId && (
         <RunTraceDrawer
+          // Remount when the run settles so the drawer switches from the live
+          // log (SSE) to the persisted trace with fresh state.
+          key={`${traceRunId}:${liveRunIds.includes(traceRunId)}`}
           runId={traceRunId}
+          running={liveRunIds.includes(traceRunId)}
           prNumber={pr.number}
           findings={runs.find((r) => r.run_id === traceRunId)?.findings ?? []}
           agentName={runs.find((r) => r.run_id === traceRunId)?.agent_name ?? null}

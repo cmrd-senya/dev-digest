@@ -1,6 +1,36 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, Severity } from "@devdigest/shared";
-import { countBySeverity, visibleFindings } from "./helpers";
+import { countBySeverity, shouldHandleShortcut, visibleFindings } from "./helpers";
+
+describe("shouldHandleShortcut", () => {
+  const key = (over: Partial<Parameters<typeof shouldHandleShortcut>[0]> = {}) => ({
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    isComposing: false,
+    target: document.body,
+    ...over,
+  });
+
+  it("accepts a bare key on the page", () => {
+    expect(shouldHandleShortcut(key())).toBe(true);
+  });
+
+  it.each(["metaKey", "ctrlKey", "altKey", "isComposing"] as const)("ignores the key with %s", (flag) => {
+    expect(shouldHandleShortcut(key({ [flag]: true }))).toBe(false);
+  });
+
+  it.each(["input", "textarea", "select"])("ignores keys typed into a <%s>", (tag) => {
+    expect(shouldHandleShortcut(key({ target: document.createElement(tag) }))).toBe(false);
+  });
+
+  it("ignores keys typed into a contenteditable element", () => {
+    const el = document.createElement("div");
+    // jsdom does not derive isContentEditable from the attribute.
+    Object.defineProperty(el, "isContentEditable", { value: true });
+    expect(shouldHandleShortcut(key({ target: el }))).toBe(false);
+  });
+});
 
 function finding(id: string, severity: Severity, confidence = 0.9): FindingRecord {
   return {
