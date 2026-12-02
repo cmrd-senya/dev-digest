@@ -270,10 +270,16 @@ export function finish(root, run, { now = new Date() } = {}) {
   const routeOut = readJ(join(run, 'route.json'));
   const meta = readJ(join(run, 'meta.json'));
   const groundAll = readJ(join(run, 'ground.json'));
-  const failed = existsSync(join(run, 'failed.json')) ? readJ(join(run, 'failed.json')) : [];
   const verifications = readVerifications(run);
   const pending = existsSync(join(run, 'pending.json')) ? readJ(join(run, 'pending.json')) : [];
   const { todo } = readJ(join(run, 'todo.json'));
+  // Failed reviewers are recomputed from the outputs, not read from failed.json: if
+  // `check --final` was skipped, a reviewer with no output must still block.
+  const failed = [];
+  for (const t of todo) {
+    const [, reason] = readReview(t.output, t.skill);
+    if (reason) failed.push({ id: t.id, reason });
+  }
   const agents = todo.length + meta.retried.length + pending.length;
 
   const stamp = buildStamp({

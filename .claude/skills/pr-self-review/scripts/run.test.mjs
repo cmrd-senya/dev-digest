@@ -115,6 +115,23 @@ describe('run.mjs end to end', () => {
     }
   });
 
+  test('finish blocks on a reviewer with no output even when check --final was skipped', () => {
+    const repo = repoWithClientChange();
+    try {
+      const p = prepare(repo.root, { fetch: false });
+      const { todo } = JSON.parse(readFileSync(join(p.run, 'todo.json'), 'utf8'));
+      for (const t of todo) if (t.id !== 'project-invariants#1') writeReview(t, []);
+      writeFileSync(join(p.run, 'preflight.json'), JSON.stringify({ findings: [], ran: [] }));
+      groundRun(repo.root, p.run);
+      assert.ok(!existsSync(join(p.run, 'failed.json')));
+      const out = finish(repo.root, p.run);
+      assert.equal(out.verdict, 'BLOCK');
+      assert.match(out.report, /FAILED REVIEWER project-invariants#1: no output file/);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
   test('--only gives a partial review that never becomes the stamp', () => {
     const repo = repoWithClientChange();
     try {
