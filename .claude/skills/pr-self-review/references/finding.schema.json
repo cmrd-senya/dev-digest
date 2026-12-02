@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pr-self-review reviewer output",
+  "description": "A JSON array of findings. Write [] when there are none.",
+  "type": "array",
+  "maxItems": 15,
+  "items": {
+    "type": "object",
+    "required": ["skill", "severity", "file", "line", "title", "evidence", "why", "fix"],
+    "additionalProperties": false,
+    "properties": {
+      "skill": { "type": "string", "description": "The reviewer's skill name, as given in the brief." },
+      "severity": { "enum": ["critical", "major", "minor", "nit"] },
+      "file": { "type": "string", "description": "Repo-relative path, e.g. client/src/lib/repo-context.tsx" },
+      "line": { "type": "integer", "minimum": 1, "description": "First line in the current file." },
+      "end_line": { "type": "integer", "minimum": 1, "description": "Last line; at most 80 lines after line." },
+      "title": { "type": "string", "maxLength": 100 },
+      "evidence": {
+        "type": "string",
+        "minLength": 1,
+        "description": "1-5 lines copied exactly from the file at line..end_line. It is searched for in the file (whitespace ignored); a finding whose evidence is not found is discarded."
+      },
+      "why": { "type": "string", "description": "What goes wrong and for whom; name the rule broken." },
+      "fix": { "type": "string", "description": "The smallest change that fixes it." },
+      "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+    }
+  }
+}
