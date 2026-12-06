@@ -14,6 +14,9 @@
 // Prompt assembly + prompt-injection hardening.
 export {
   assemblePrompt,
+  SKILLS_HEADING,
+  renderSkill,
+  type SkillText,
   wrapUntrusted,
   type PromptParts,
   type AssembledPrompt,

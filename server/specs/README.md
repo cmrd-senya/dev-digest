@@ -11,3 +11,4 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Onion Architecture (skill + depcruise rules) | server | [`onion-architecture/spec.md`](./onion-architecture/spec.md) (draft) | `.dependency-cruiser.cjs`, `arch:check`, `modules/settings` pilot |
 | Run cost badge | server + client | [`docs/features/run-cost-badge/spec.md`](../../docs/features/run-cost-badge/spec.md) | `agent_runs.cost_usd`, run-executor, reviews/pulls/trace reads |
 | PR self review (skill + hooks) | tooling, all packages | [`docs/features/pr-self-review/spec.md`](../../docs/features/pr-self-review/spec.md) (draft) | backend reviewers in `routing.json`, preflight `typecheck`/`arch:check` |
+| Skills | server + client + engine | [`docs/features/skills/spec.md`](../../docs/features/skills/spec.md) | `modules/skills`, `GET/POST/PUT/DELETE /skills`, `/skills/import/preview`, run-executor skill resolution, seed |

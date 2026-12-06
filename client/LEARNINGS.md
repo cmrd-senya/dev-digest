@@ -14,6 +14,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-30: Do not edit `messages/en/prReview.json` by matching a leaf line alone: `"filesCount": "{count} files"` exists in both `smartDiff` and `list`, so a first-match insert put the PR-list strings under `smartDiff` and `t("list.findings.*")` would have failed. Anchor on the parent object's keys. (`messages/en/prReview.json:114`, `list.filesCount`)
 - 2026-12-02: Do not attach a `window` keydown listener inside a component that is mounted once per list item: `FindingsPanel` renders once per review run, so one `a` press accepted the focused finding in every open run. The parent picks a single active instance (`FindingsTab` → `ReviewRunAccordion active` → `shortcutsEnabled`) and only that one listens. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:54`, `shortcutsEnabled`)
 - 2026-12-02: Do not save a form by sending every field it copied into `useState` on mount: a value changed elsewhere meanwhile (the agent list's `enabled` toggle) is reverted on Save. Send only `changedFields(initial, draft)`, and keep fields that other UI can change (like `enabled`) out of the draft, saved on toggle. (`src/app/agents/[id]/_components/AgentEditor/_components/ConfigTab/helpers.ts:30`, `changedFields`)
+- 2026-12-06: Do not import runtime values (Zod schemas, constants) from `@devdigest/shared` in client code, only `import type`: `tsc` and vitest pass, but Next's webpack fails the page with "Can't resolve './contracts/findings.js'" because the vendored files use `.js` specifiers. Mirror the values in `src/lib/<concern>.ts` with `satisfies` and a vitest that compares them to the contract. (`src/lib/skills.ts:8`, `SKILL_TYPES`)
 
 ## Codebase Patterns
 
@@ -29,11 +30,13 @@ reviewed them. Written by the `engineering-insights` skill.
 ## Tool & Library Notes
 
 - 2026-12-02: jsdom does not derive `isContentEditable` from the `contenteditable` attribute (it stays `false`), so a test of contenteditable handling must stub it with `Object.defineProperty(el, "isContentEditable", { value: true })`. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.test.ts:30`, `shouldHandleShortcut`)
+- 2026-12-06: jsdom's `File` has no `arrayBuffer()` ("file.arrayBuffer is not a function" in a test); read uploads with `FileReader.readAsArrayBuffer`, which works in both jsdom and browsers. (`src/app/skills/_components/ImportSkillModal/helpers.ts:22`, `readFileBytes`)
 
 ## Recurring Errors & Fixes
 
 - 2026-11-29: "Removing a style property during rerender (borderColor) when a conflicting property is set (border)": a base style used the `border` shorthand while the active-state style added `borderColor`. Use longhands only (`borderWidth`/`borderStyle`/`borderColor`, `backgroundColor`) in any style that is merged with state overrides; a rerender test with `vi.spyOn(console, "error")` catches it. (`FindingsPanel/SeverityCounters/styles.ts:14`, `counter`)
 - 2026-12-02: "Updating a style property during rerender (borderColor) when a conflicting property is set (borderLeftColor)": `borderColor` is itself a shorthand of the four side colors, so it cannot be combined with `borderLeftColor` either. When one side differs, set all four per-side colors (`borderTopColor`, `borderRightColor`, `borderBottomColor`, `borderLeftColor`). Supersedes the 2026-11-29 entry on border longhands (which lists `borderColor` as safe). (`src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:11`, `card`)
+- 2026-12-06: "Type '"/skills"' does not satisfy the constraint 'AppRoutes'" from `.next/types/validator.ts` after adding a route: the generated route types are stale; run `pnpm exec next typegen` before `pnpm typecheck`. (no code location)
 
 ## Session Notes
 
@@ -42,5 +45,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-30: PR Findings Column: added `FindingsCell` + `FindingsPreview` (portal hover card) to the PR list, fed by the new `PrMeta.findings`. Spec: `docs/features/pr-findings-column/`. Also added `docs/` and `specs/` to the package.
 - 2026-12-02: React Code Organization: researched sources (`docs/research/react-frontend-architecture/`) and added the `react-code-organization` skill; new code adds no `index.ts` barrels.
 - 2026-12-02: Client P0 fixes from `docs/audits/2026-12-02-best-practices/`: shortcuts scoped to one active run and ignoring chords; ConfigTab saves only changed fields and toggles `enabled` directly; trace drawer gets `running`; `parsePatch` skips `\ No newline`; `repoIdFromPath` survives malformed escapes; FindingCard border warning fixed.
+- 2026-12-06: Skills: `/skills` + `/skills/:id` (list, Config/Preview editor, import modal), Agent editor Skills tab (checkbox = link, drag/arrow reorder), skill counts on cards, skills tokens in the trace. Spec: `docs/features/skills/`.
 
 ## Open Questions

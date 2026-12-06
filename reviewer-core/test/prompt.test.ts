@@ -64,3 +64,40 @@ describe('assemblePrompt — ## PR description', () => {
     expect((assembly.pr_description as string).length).toBe(4000);
   });
 });
+
+describe('assemblePrompt — skills in the system message', () => {
+  const skills = ['### edge-cases\nFlag missing boundary tests.\n\nBODY-A', '### over-mocking\nFlag mocks.\n\nBODY-B'];
+
+  it('places skills after the agent prompt and before the injection guard, in order', () => {
+    const { messages } = assemblePrompt({ system: 'AGENT-SYS', diff: 'DIFF', skills });
+    const sys = messages[0]!.content;
+    expect(sys.startsWith('AGENT-SYS')).toBe(true);
+    expect(sys).toContain('# Skills (apply in this order)');
+    expect(sys.indexOf('BODY-A')).toBeLessThan(sys.indexOf('BODY-B'));
+    expect(sys.indexOf('BODY-B')).toBeLessThan(sys.indexOf('SECURITY — read carefully'));
+    expect(messages[1]!.content).not.toContain('BODY-A');
+  });
+
+  it('records the block as its own trace slot, not inside assembly.system', () => {
+    const { assembly } = assemblePrompt({ system: 'AGENT-SYS', diff: 'DIFF', skills });
+    expect(assembly.skills).toContain('BODY-A');
+    expect(assembly.system).not.toContain('BODY-A');
+  });
+
+  it('leaves the system message unchanged when there are no skills', () => {
+    const base = assemblePrompt({ system: 'AGENT-SYS', diff: 'DIFF' });
+    const empty = assemblePrompt({ system: 'AGENT-SYS', diff: 'DIFF', skills: [] });
+    expect(empty.messages[0]!.content).toBe(base.messages[0]!.content);
+    expect(empty.messages[0]!.content).toBe(empty.assembly.system);
+    expect(empty.assembly.skills).toBeNull();
+  });
+});
+
+describe('renderSkill', () => {
+  it('renders heading, description and body, trimmed', async () => {
+    const { renderSkill } = await import('../src/prompt.js');
+    expect(renderSkill({ name: ' edge-cases ', description: 'Flag X.\n', body: '\n- a\n' })).toBe(
+      '### edge-cases\nFlag X.\n\n- a',
+    );
+  });
+});
