@@ -28,6 +28,10 @@ export const skillVersions = pgTable(
       .references(() => skills.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     body: text('body').notNull(),
+    /** Optional change note written with the save (docs/features/skill-versions/spec.md). */
+    note: text('note'),
+    /** Set when this version was created by restoring an older one. */
+    restoredFrom: integer('restored_from'),
     createdAt: now(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.skillId, t.version] }) }),

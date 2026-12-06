@@ -46,7 +46,32 @@
     "version": "v{version}",
     "tabs": {
       "config": "Config",
-      "preview": "Preview"
+      "preview": "Preview",
+      "versions": "Versions"
+    }
+  },
+  "versions": {
+    "title": "Version history",
+    "count": "{count, plural, one {# version} other {# versions}}",
+    "subtitle": "Every save snapshots the body so eval runs stay reproducible against the exact text they scored.",
+    "dirtyHint": "You have unsaved edits in Config. Save or cancel them before restoring a version.",
+    "current": "Current",
+    "diff": "Diff",
+    "hideDiff": "Hide diff",
+    "diffTitle": "v{from} → v{to} (current)",
+    "diffLabel": "Changes from v{version} to the current body",
+    "noDiff": "Same text as the current body.",
+    "restore": "Restore",
+    "restoring": "Restoring…",
+    "restoredToast": "Restored v{from} as v{version}",
+    "unchangedToast": "v{from} already matches the current body; nothing changed",
+    "loadError": "Could not load the version history.",
+    "empty": "No versions yet.",
+    "note": {
+      "custom": "{note}",
+      "restored": "Restored from v{version}",
+      "initial": "Initial version",
+      "updated": "Body updated"
     }
   },
   "config": {
@@ -60,6 +85,8 @@
     "type": "Type",
     "body": "Skill body",
     "unsaved": "unsaved",
+    "versionNote": "Change note",
+    "versionNotePlaceholder": "What changed in this version? (optional)",
     "tokens": "~{count} tokens",
     "counter": "{length} / {max}",
     "save": "Save skill",

@@ -6,7 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, FormField, SelectInput, TextInput, Toggle } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
-import { isSkillType, SKILL_LIMITS, SKILL_TYPES } from "@/lib/skills";
+import { isSkillType, SKILL_LIMITS, SKILL_TYPES, SKILL_VERSION_NOTE_MAX } from "@/lib/skills";
 import { BodyEditor } from "../BodyEditor/BodyEditor";
 import type { SkillDraft } from "../../helpers";
 import { s } from "./styles";
@@ -22,6 +22,8 @@ export function ConfigTab({
   onCancel,
   onToggleEnabled,
   onDelete,
+  versionNote,
+  onVersionNote,
 }: {
   /** null while creating a new skill. */
   skill: SkillListItem | null;
@@ -34,6 +36,9 @@ export function ConfigTab({
   onCancel: () => void;
   onToggleEnabled?: (enabled: boolean) => void;
   onDelete?: () => void;
+  /** Change note for the version this save creates; shown only while the body is edited. */
+  versionNote?: string;
+  onVersionNote?: (note: string) => void;
 }) {
   const t = useTranslations("skills");
   const set =
@@ -96,6 +101,18 @@ export function ConfigTab({
           maxLength={SKILL_LIMITS.body}
         />
       </FormField>
+      {onVersionNote && (
+        <FormField
+          label={t("config.versionNote")}
+          right={counter(versionNote?.length ?? 0, SKILL_VERSION_NOTE_MAX)}
+        >
+          <TextInput
+            value={versionNote ?? ""}
+            onChange={onVersionNote}
+            placeholder={t("config.versionNotePlaceholder")}
+          />
+        </FormField>
+      )}
 
       <div style={s.actions}>
         <Button kind="primary" icon="Check" disabled={!canSave || saving} onClick={onSave}>

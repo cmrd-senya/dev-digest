@@ -14,7 +14,8 @@ feature specs in [`../specs/`](../specs/README.md).
 | Feature modules | `src/modules/<name>/routes.ts`, registered in `src/modules/index.ts` |
 | PR import + PR list aggregates | `src/modules/pulls/` (`routes.ts`, `findings.ts`, `status.ts`) |
 | Review runs, reviews, findings | `src/modules/reviews/` (`routes.ts` → `service.ts` → `run-executor.ts`; `repository/*.repo.ts`) |
-| Skills (CRUD, import preview) | `src/modules/skills/` (`import.ts` = pure .md/.zip extraction); agent links + counts in `modules/agents/repository.ts` |
+| Skills (CRUD, import preview, versions) | `src/modules/skills/` (`import.ts` = pure .md/.zip extraction; body snapshots in `skill_versions`, list + restore in `repository.ts`); agent links + counts in `modules/agents/repository.ts` |
+| Conventions Extractor | `src/modules/conventions/` (`helpers.ts` = pure grounding gate + re-scan dedupe, `prompt.ts` = the one structured call; `service.ts` declares its ports, `repository.ts` = `DrizzleConventionsRepository`); wired in `platform/container.ts` as `container.conventions` via the `index.ts` factory; samples from `container.repoIntel.getConventionSamples` |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |
@@ -34,6 +35,13 @@ loads the diff, gathers repo-intel context, calls `reviewPullRequest` from
 a token exists, then adds per-PR aggregates computed on read, each in one grouped
 query: latest `score`, `cost_usd` (sum of done runs), and `findings` (severity
 counts over the latest review of each agent + preview, `findings.ts`).
+
+**Conventions extraction.** `POST /repos/:id/conventions/extract` (conventions
+`routes.ts`) → `ConventionsService.extract`: top-12 ranked files from repo-intel +
+root configs read with `readContainedFile` → one `completeStructured` call with the
+`conventions` feature model → `groundCandidate` drops any candidate whose file was
+not sent or whose snippet is not in it → dedupe against accepted/rejected rows →
+replace pending rows. Runs inside the request (one bounded call, no SSE).
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
 `GET /pulls/:id/runs` (timeline), `GET /runs/:id/trace` (stored run trace).

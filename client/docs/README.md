@@ -13,7 +13,8 @@ feature specs in [`../specs/`](../specs/README.md).
 | Feature components | `src/app/**/_components/<Name>/` (`<Name>.tsx`, test, `helpers.ts`, `styles.ts`; older folders also have a legacy `index.ts`) |
 | PR list (`/repos/:repoId/pulls`) | `src/app/repos/[repoId]/pulls/` → `PRRow`, `FindingsCell`, `RunCostBadge`, `constants.ts` (`COLUMN_KEYS`, `GRID`) |
 | PR detail | `src/app/repos/[repoId]/pulls/[number]/` → `_components/` (tabs, review runs, findings, trace drawer) |
-| Skills (`/skills`, `/skills/:id`) | `src/app/skills/` → `SkillsWorkspace`, `SkillCard`, `SkillEditor` (Config / Preview, `BodyEditor`), `ImportSkillModal`; agent side: `agents/[id]/_components/AgentEditor/_components/SkillsTab`; hooks `src/lib/hooks/skills.ts`; constants `src/lib/skills.ts` |
+| Skills (`/skills`, `/skills/:id`) | `src/app/skills/` → `SkillsWorkspace`, `SkillCard`, `SkillEditor` (Config / Preview / Versions, `BodyEditor`; line diff in `VersionsTab/helpers.ts`), `ImportSkillModal`; agent side: `agents/[id]/_components/AgentEditor/_components/SkillsTab`; hooks `src/lib/hooks/skills.ts`; constants `src/lib/skills.ts` |
+| Conventions (`/repos/:repoId/conventions`) | `src/app/repos/[repoId]/conventions/` → `ConventionsWorkspace`, `ConventionCard` (evidence link helpers), `CreateSkillModal` (`buildSkillBody`); hooks `src/lib/hooks/conventions.ts`; constants `src/lib/conventions.ts` |
 | HTTP client | `src/lib/api.ts` (`api`, `apiFetch`); components never call `fetch` |
 | Query / mutation hooks | `src/lib/hooks/` (`core.ts`: repos, pulls, settings; `reviews.ts`: runs, reviews, finding actions, SSE) |
 | API types | `@devdigest/shared` → `src/vendor/shared/` (hand-maintained copy of the server's) |

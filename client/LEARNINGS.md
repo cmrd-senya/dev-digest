@@ -7,6 +7,7 @@ reviewed them. Written by the `engineering-insights` skill.
 ## What Works
 
 - 2026-11-29: To make a module-level `vi.mock` return different data per test, keep the data in `vi.hoisted(() => ({ trace: ... }))` and reset it in `afterEach`. A plain `let` is not reliably usable inside the hoisted factory. (`RunTraceDrawer/RunTraceDrawer.test.tsx:23`, `current`)
+- 2026-12-06: To test a feature through its real hooks, stub only the network: `vi.stubGlobal("fetch", ...)` routing on `${method} ${pathname}` to canned `Response`s, render inside a fresh `QueryClient` with `retry: false`, and assert on the recorded calls. A deferred promise in one route holds a request open to test what happens mid-flight. (`src/app/repos/[repoId]/conventions/_components/ConventionsWorkspace/ConventionsWorkspace.test.tsx:61`, `src/app/skills/_components/SkillEditor/SkillEditor.restore.test.tsx:44`)
 
 ## What Doesn't Work
 
@@ -15,6 +16,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-02: Do not attach a `window` keydown listener inside a component that is mounted once per list item: `FindingsPanel` renders once per review run, so one `a` press accepted the focused finding in every open run. The parent picks a single active instance (`FindingsTab` → `ReviewRunAccordion active` → `shortcutsEnabled`) and only that one listens. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:54`, `shortcutsEnabled`)
 - 2026-12-02: Do not save a form by sending every field it copied into `useState` on mount: a value changed elsewhere meanwhile (the agent list's `enabled` toggle) is reverted on Save. Send only `changedFields(initial, draft)`, and keep fields that other UI can change (like `enabled`) out of the draft, saved on toggle. (`src/app/agents/[id]/_components/AgentEditor/_components/ConfigTab/helpers.ts:30`, `changedFields`)
 - 2026-12-06: Do not import runtime values (Zod schemas, constants) from `@devdigest/shared` in client code, only `import type`: `tsc` and vitest pass, but Next's webpack fails the page with "Can't resolve './contracts/findings.js'" because the vendored files use `.js` specifiers. Mirror the values in `src/lib/<concern>.ts` with `satisfies` and a vitest that compares them to the contract. (`src/lib/skills.ts:8`, `SKILL_TYPES`)
+- 2026-12-06: Do not put a mutation whose `onSuccess` resets a parent's state in a child that can unmount mid-request (a tab): TanStack Query 5 skips per-call `mutate(vars, { onSuccess })` callbacks once the calling component unmounts, so switching tabs before the response left the Config draft stale and a later Save overwrote the restore. Call the mutation from the component that owns the state, which stays mounted. A test with a mocked hook cannot catch this, since the stub always calls back; use real hooks with a stubbed `fetch`. (`src/app/skills/_components/SkillEditor/SkillEditor.tsx:86`, `restore`; `SkillEditor.restore.test.tsx:65`)
 
 ## Codebase Patterns
 
@@ -31,6 +33,8 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-12-02: jsdom does not derive `isContentEditable` from the `contenteditable` attribute (it stays `false`), so a test of contenteditable handling must stub it with `Object.defineProperty(el, "isContentEditable", { value: true })`. (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.test.ts:30`, `shouldHandleShortcut`)
 - 2026-12-06: jsdom's `File` has no `arrayBuffer()` ("file.arrayBuffer is not a function" in a test); read uploads with `FileReader.readAsArrayBuffer`, which works in both jsdom and browsers. (`src/app/skills/_components/ImportSkillModal/helpers.ts:22`, `readFileBytes`)
+- 2026-12-06: jest-dom `toHaveValue(expect.stringContaining(...))` fails even when the textarea contains the text; read `(el as HTMLTextAreaElement).value` and use `toContain`. (`src/app/repos/[repoId]/conventions/_components/CreateSkillModal/CreateSkillModal.test.tsx:105`)
+- 2026-12-06: `Tabs` from `@devdigest/ui` renders plain `<button>`s with no `role="tab"`, so `getByRole("tab", ...)` finds nothing; query `getByRole("button", { name })`. (`src/vendor/ui/kit/Tabs.tsx:25`; `src/app/skills/_components/SkillEditor/SkillEditor.test.tsx:84`)
 
 ## Recurring Errors & Fixes
 
@@ -46,5 +50,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-02: React Code Organization: researched sources (`docs/research/react-frontend-architecture/`) and added the `react-code-organization` skill; new code adds no `index.ts` barrels.
 - 2026-12-02: Client P0 fixes from `docs/audits/2026-12-02-best-practices/`: shortcuts scoped to one active run and ignoring chords; ConfigTab saves only changed fields and toggles `enabled` directly; trace drawer gets `running`; `parsePatch` skips `\ No newline`; `repoIdFromPath` survives malformed escapes; FindingCard border warning fixed.
 - 2026-12-06: Skills: `/skills` + `/skills/:id` (list, Config/Preview editor, import modal), Agent editor Skills tab (checkbox = link, drag/arrow reorder), skill counts on cards, skills tokens in the trace. Spec: `docs/features/skills/`.
+- 2026-12-06: Conventions page `/repos/:repoId/conventions` (cards with accept/reject/edit, Create skill modal → `type: convention`, `source: extracted`) and the skill editor's Versions tab (history, line diff vs current, restore, change note in Config). Specs: `docs/features/conventions-extractor/`, `docs/features/skill-versions/`.
 
 ## Open Questions

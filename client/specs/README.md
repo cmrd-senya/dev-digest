@@ -12,3 +12,5 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Run cost badge | server + client | [`docs/features/run-cost-badge/spec.md`](../../docs/features/run-cost-badge/spec.md) | `RunCostBadge`, trace drawer stats |
 | PR self review (skill + hooks) | tooling, all packages | [`docs/features/pr-self-review/spec.md`](../../docs/features/pr-self-review/spec.md) (draft) | UI reviewers in `routing.json`, preflight `typecheck` |
 | Skills | server + client + engine | [`docs/features/skills/spec.md`](../../docs/features/skills/spec.md) | `/skills` page, Agent editor `SkillsTab`, `AgentCard` skill count, trace skills tokens |
+| Skill versions | server + client | [`docs/features/skill-versions/spec.md`](../../docs/features/skill-versions/spec.md) | Skill editor **Versions** tab (history, line diff, restore), Config tab change note |
+| Conventions Extractor | server + client | [`docs/features/conventions-extractor/spec.md`](../../docs/features/conventions-extractor/spec.md) | `/repos/:repoId/conventions` (`ConventionsWorkspace`, `ConventionCard`, `CreateSkillModal`), nav item, `lib/hooks/conventions.ts` |

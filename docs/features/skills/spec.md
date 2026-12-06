@@ -24,8 +24,9 @@ What ships:
 
 Out of scope: the editor tabs Context (project docs per skill), Evals, Stats and Versions shown in the
 design, import from URL, community catalog, convention extraction
-(`source` values `imported_url`, `community`, `extracted` stay reserved), skill
-version history UI, evals per skill.
+(`source` values `imported_url`, `community`, `extracted` stay reserved), evals
+per skill. The Versions tab is specified in
+[`../skill-versions/spec.md`](../skill-versions/spec.md).
 
 ## 2. Definitions
 

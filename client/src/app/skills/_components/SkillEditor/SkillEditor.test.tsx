@@ -6,10 +6,12 @@ import messages from "../../../../../messages/en/skills.json";
 import { ToastProvider } from "@/lib/toast";
 
 const m = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), del: vi.fn() }));
+// Restore is covered with the real hooks in SkillEditor.restore.test.tsx.
 vi.mock("@/lib/hooks/skills", () => ({
   useCreateSkill: () => ({ mutate: m.create, isPending: false }),
   useUpdateSkill: () => ({ mutate: m.update, isPending: false }),
   useDeleteSkill: () => ({ mutate: m.del, isPending: false }),
+  useRestoreSkillVersion: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
 }));
 
 import { SkillEditor } from "./SkillEditor";
@@ -58,6 +60,32 @@ describe("SkillEditor", () => {
     expect(screen.getByText("unsaved")).toBeInTheDocument();
     fireEvent.click(save);
     expect(m.update).toHaveBeenCalledWith({ id: "sk1", patch: { body: "new body" } }, expect.anything());
+  });
+
+  it("asks for a change note only while the body is edited and sends it with the body", () => {
+    renderEditor();
+    const note = () => screen.queryByPlaceholderText(/What changed in this version/);
+    fireEvent.change(screen.getAllByRole("textbox")[1]!, { target: { value: "Flag more." } });
+    expect(note()).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Skill body" }), { target: { value: "new body" } });
+    fireEvent.change(note()!, { target: { value: "  Added Tests dimension " } });
+    fireEvent.click(screen.getByRole("button", { name: /Save skill/ }));
+    expect(m.update).toHaveBeenCalledWith(
+      {
+        id: "sk1",
+        patch: { description: "Flag more.", body: "new body", version_note: "Added Tests dimension" },
+      },
+      expect.anything(),
+    );
+  });
+
+  it("shows the Versions tab for a saved skill only", () => {
+    renderEditor();
+    expect(screen.getByRole("button", { name: "Versions" })).toBeInTheDocument();
+    cleanup();
+    renderEditor({ skill: null, tab: "versions" });
+    expect(screen.queryByRole("button", { name: "Versions" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Create skill/ })).toBeInTheDocument();
   });
 
   it("creates a new skill only when every required field is filled", () => {

@@ -141,14 +141,29 @@ export const SkillInput = z.object({
   description: z.string().trim().min(1).max(SKILL_LIMITS.description),
   type: SkillType,
   body: z.string().min(1).max(SKILL_LIMITS.body),
-  source: z.enum(['manual', 'imported_file']).optional(),
+  source: z.enum(['manual', 'imported_file', 'extracted']).optional(),
   enabled: z.boolean().optional(),
 });
 export type SkillInput = z.infer<typeof SkillInput>;
 
-/** Patch body for PUT /skills/:id. */
-export const SkillPatch = SkillInput.omit({ source: true }).partial();
+/** Longest change note on a skill version (docs/features/skill-versions/spec.md R1.2). */
+export const SKILL_VERSION_NOTE_MAX = 200;
+
+/** Patch body for PUT /skills/:id. `version_note` is stored only when the body changes. */
+export const SkillPatch = SkillInput.omit({ source: true })
+  .partial()
+  .extend({ version_note: z.string().trim().max(SKILL_VERSION_NOTE_MAX).optional() });
 export type SkillPatch = z.infer<typeof SkillPatch>;
+
+/** One body snapshot of a skill (GET /skills/:id/versions). */
+export const SkillVersion = z.object({
+  version: z.number().int(),
+  body: z.string(),
+  note: z.string().nullable(),
+  restored_from: z.number().int().nullable(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
 
 /** A skill as listed: plus how many agents link it (counted, never stored). */
 export const SkillListItem = Skill.extend({
@@ -188,15 +203,61 @@ export const CommunitySkill = z.object({
 export type CommunitySkill = z.infer<typeof CommunitySkill>;
 
 // ---- Conventions ----
+// docs/features/conventions-extractor/spec.md
+/** Review state of an extracted convention. `accepted` mirrors `status === 'accepted'`. */
+export const ConventionStatus = z.enum(['pending', 'accepted', 'rejected']);
+export type ConventionStatus = z.infer<typeof ConventionStatus>;
+
+/** Field limits shared by the card editor and PATCH /conventions/:id. */
+export const CONVENTION_LIMITS = { rule: 500 } as const;
+
 export const ConventionCandidate = z.object({
   id: z.string(),
   rule: z.string(),
+  /** Short topic tag, e.g. "error handling" (model-provided, may be empty). */
+  category: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
+  /** 1-based line range of the snippet, computed by the grounding gate. */
+  evidence_start_line: z.number().int().nullable(),
+  evidence_end_line: z.number().int().nullable(),
   confidence: z.number().min(0).max(1),
   accepted: z.boolean(),
+  status: ConventionStatus,
+  created_at: z.string(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+/** GET /repos/:id/conventions and POST /repos/:id/conventions/extract. */
+export const ConventionList = z.object({
+  candidates: z.array(ConventionCandidate),
+  /** Newest candidate's creation time; null before the first run. */
+  last_scan_at: z.string().nullable(),
+  /** Files sent to the model in the newest run. */
+  sample_count: z.number().int(),
+  /** Only on the extract response: what the run did (grounding drops are counted, not shown). */
+  run: z
+    .object({
+      sent_files: z.number().int(),
+      returned: z.number().int(),
+      grounded: z.number().int(),
+      added: z.number().int(),
+    })
+    .optional(),
+});
+export type ConventionList = z.infer<typeof ConventionList>;
+
+/** Body of PATCH /conventions/:id. */
+export const ConventionPatch = z
+  .object({
+    rule: z.string().trim().min(1).max(CONVENTION_LIMITS.rule),
+    status: ConventionStatus,
+  })
+  .partial()
+  .refine((p) => p.rule !== undefined || p.status !== undefined, {
+    message: 'Nothing to update',
+  });
+export type ConventionPatch = z.infer<typeof ConventionPatch>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
