@@ -28,13 +28,15 @@ flowchart TD
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills"] --> SKILL["/skills/:id · /skills/new<br/>editor (config · preview) · import"]
+  SKILLS["/skills"] --> SKILL["/skills/:id · /skills/new<br/>editor (config · preview · versions) · import"]
   SETTINGS["/settings/:section<br/>API keys · models"]
+  CONV["/repos/:repoId/conventions<br/>extract · accept/reject · create skill"]
+  CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH /conventions/:id · POST /skills"| API
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
-  SKILLS -->|"/skills · /skills/:id · /skills/import/preview"| API
+  SKILLS -->|"/skills · /skills/:id · /skills/:id/versions · …/restore · /skills/import/preview"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 

@@ -1,11 +1,25 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { SkillSource, SkillType } from '@devdigest/shared';
+import type { SkillSource, SkillType, SkillVersion } from '@devdigest/shared';
 import type { SkillRow } from '../../db/rows.js';
 import { INITIAL_SKILL_VERSION } from './constants.js';
 
 export type { SkillRow };
+
+/** Drizzle row type stays in this file (onion rule 5). */
+type SkillVersionRow = typeof t.skillVersions.$inferSelect;
+
+/** `skill_versions` row → public DTO. */
+function toSkillVersionDto(row: SkillVersionRow): SkillVersion {
+  return {
+    version: row.version,
+    body: row.body,
+    note: row.note,
+    restored_from: row.restoredFrom,
+    created_at: row.createdAt.toISOString(),
+  };
+}
 
 export interface InsertSkill {
   workspaceId: string;
@@ -23,6 +37,12 @@ export interface UpdateSkill {
   type?: SkillType;
   body?: string;
   enabled?: boolean;
+}
+
+/** Stored on the snapshot a body change creates (docs/features/skill-versions/spec.md). */
+export interface VersionMeta {
+  note?: string | null;
+  restoredFrom?: number | null;
 }
 
 /**
@@ -74,10 +94,47 @@ export class SkillsRepository {
   }
 
   /**
-   * Update a skill. A changed body bumps `version` and snapshots it into
-   * `skill_versions`; other fields update in place.
+   * All body snapshots of a workspace's skill, newest first, in one scoped
+   * join. Every skill has at least version 1 (written by `insert`), so no rows
+   * means the skill does not exist in this workspace ⇒ undefined.
    */
-  async update(workspaceId: string, id: string, patch: UpdateSkill): Promise<SkillRow | undefined> {
+  async listVersions(workspaceId: string, skillId: string): Promise<SkillVersion[] | undefined> {
+    const rows = await this.db
+      .select({ v: t.skillVersions })
+      .from(t.skillVersions)
+      .innerJoin(t.skills, eq(t.skills.id, t.skillVersions.skillId))
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skillVersions.skillId, skillId)))
+      .orderBy(desc(t.skillVersions.version));
+    return rows.length > 0 ? rows.map((r) => toSkillVersionDto(r.v)) : undefined;
+  }
+
+  /** One snapshot, workspace-scoped through the parent skill. */
+  async getVersion(workspaceId: string, skillId: string, version: number): Promise<SkillVersion | undefined> {
+    const [row] = await this.db
+      .select({ v: t.skillVersions })
+      .from(t.skillVersions)
+      .innerJoin(t.skills, eq(t.skills.id, t.skillVersions.skillId))
+      .where(
+        and(
+          eq(t.skills.workspaceId, workspaceId),
+          eq(t.skillVersions.skillId, skillId),
+          eq(t.skillVersions.version, version),
+        ),
+      );
+    return row ? toSkillVersionDto(row.v) : undefined;
+  }
+
+  /**
+   * Update a skill. A changed body bumps `version` and snapshots it into
+   * `skill_versions` with `meta` (change note, restored-from); other fields
+   * update in place and `meta` is ignored.
+   */
+  async update(
+    workspaceId: string,
+    id: string,
+    patch: UpdateSkill,
+    meta: VersionMeta = {},
+  ): Promise<SkillRow | undefined> {
     return this.db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
@@ -93,7 +150,13 @@ export class SkillsRepository {
         .where(eq(t.skills.id, id))
         .returning();
       if (bodyChanged) {
-        await tx.insert(t.skillVersions).values({ skillId: id, version, body: row!.body });
+        await tx.insert(t.skillVersions).values({
+          skillId: id,
+          version,
+          body: row!.body,
+          note: meta.note ?? null,
+          restoredFrom: meta.restoredFrom ?? null,
+        });
       }
       return row;
     });

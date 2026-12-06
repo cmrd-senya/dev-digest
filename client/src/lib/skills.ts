@@ -9,6 +9,8 @@ export const SKILL_TYPES = ["rubric", "convention", "security", "custom"] as con
 
 /** Field limits; the API enforces the same values (`SKILL_LIMITS` in the contract). */
 export const SKILL_LIMITS = { name: 80, description: 500, body: 20_000 } as const;
+/** Longest version change note; the API enforces `SKILL_VERSION_NOTE_MAX` in the contract. */
+export const SKILL_VERSION_NOTE_MAX = 200;
 
 export function isSkillType(value: string): value is SkillType {
   return (SKILL_TYPES as readonly string[]).includes(value);

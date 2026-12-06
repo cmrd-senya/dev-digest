@@ -95,6 +95,56 @@ d('skills (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('versions: notes, history newest first, restore as a new version (skill-versions spec)', async () => {
+    const app = await appWith();
+    const skill = (await app.inject({ method: 'POST', url: '/skills', payload: skillBody('ver-skill') })).json();
+    const v1Body = skill.body;
+    const put = (payload: object) => app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload });
+
+    expect((await put({ body: 'second', version_note: '  Added Tests dimension  ' })).json().version).toBe(2);
+    // a note without a body change is ignored and does not bump
+    expect((await put({ description: 'Flag it.', version_note: 'ignored' })).json().version).toBe(2);
+    expect((await put({ body: 'third', version_note: '   ' })).json().version).toBe(3);
+    expect((await put({ body: 'x', version_note: 'n'.repeat(201) })).statusCode).toBe(422);
+
+    const list = await app.inject({ method: 'GET', url: `/skills/${skill.id}/versions` });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().map((v: { version: number; note: string | null }) => [v.version, v.note])).toEqual([
+      [3, null],
+      [2, 'Added Tests dimension'],
+      [1, null],
+    ]);
+
+    const restored = await app.inject({ method: 'POST', url: `/skills/${skill.id}/versions/1/restore` });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toMatchObject({ version: 4, body: v1Body });
+    const [v4] = (await app.inject({ method: 'GET', url: `/skills/${skill.id}/versions` })).json();
+    expect(v4).toMatchObject({ version: 4, body: v1Body, restored_from: 1, note: null });
+
+    // restoring the body that is already current changes nothing
+    const same = await app.inject({ method: 'POST', url: `/skills/${skill.id}/versions/4/restore` });
+    expect(same.json().version).toBe(4);
+
+    expect((await app.inject({ method: 'POST', url: `/skills/${skill.id}/versions/99/restore` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/skills/${skill.id}/versions/0/restore` })).statusCode).toBe(422);
+    expect(
+      (await app.inject({ method: 'POST', url: `/skills/${skill.id}/versions/99999999999/restore` })).statusCode,
+    ).toBe(422);
+
+    // another workspace's skill is invisible
+    const [otherWs] = await pg.handle.db.insert(t.workspaces).values({ name: 'other-ver' }).returning();
+    const [foreign] = await pg.handle.db
+      .insert(t.skills)
+      .values({ workspaceId: otherWs!.id, ...skillBody('foreign-ver'), source: 'manual' })
+      .returning();
+    await pg.handle.db.insert(t.skillVersions).values({ skillId: foreign!.id, version: 1, body: 'b' });
+    expect((await app.inject({ method: 'GET', url: `/skills/${foreign!.id}/versions` })).statusCode).toBe(404);
+    expect(
+      (await app.inject({ method: 'POST', url: `/skills/${foreign!.id}/versions/1/restore` })).statusCode,
+    ).toBe(404);
+    await app.close();
+  });
+
   it('validates input (422) and enforces limits', async () => {
     const app = await appWith();
     const res = await app.inject({ method: 'POST', url: '/skills', payload: { ...skillBody('x'), name: '' } });
@@ -222,7 +272,13 @@ d('skills (Testcontainers pg)', () => {
     expect(system.indexOf('BODY-run-second')).toBeLessThan(system.indexOf('BODY-run-first'));
     expect(system).not.toContain('BODY-run-off');
 
-    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    // The run is marked done before its final trace is saved: poll for the trace.
+    let trace: { prompt_assembly?: { skills: string | null; skills_tokens: number } } = {};
+    for (let i = 0; i < 200 && !trace.prompt_assembly?.skills; i++) {
+      trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+      if (!trace.prompt_assembly?.skills) await new Promise((r) => setTimeout(r, 25));
+    }
+    if (!trace.prompt_assembly) throw new Error('trace not saved');
     expect(trace.prompt_assembly.skills).toContain('### run-second');
     expect(trace.prompt_assembly.skills).not.toContain('run-off');
     expect(trace.prompt_assembly.skills_tokens).toBeGreaterThan(0);

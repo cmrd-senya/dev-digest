@@ -11,12 +11,14 @@ import type {
   SkillInput,
   SkillListItem,
   SkillPatch,
+  SkillVersion,
 } from "@devdigest/shared";
 
 export const skillKeys = {
   all: ["skills"] as const,
   list: () => [...skillKeys.all, "list"] as const,
   detail: (id: string) => [...skillKeys.all, "detail", id] as const,
+  versions: (id: string) => [...skillKeys.all, "versions", id] as const,
   agentLinks: (agentId: string) => ["agent-skills", agentId] as const,
 };
 
@@ -56,12 +58,34 @@ export function useUpdateSkill() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: SkillPatch }) =>
       api.put<SkillListItem>(`/skills/${id}`, patch),
-    onSuccess: (data) => {
-      qc.setQueryData(skillKeys.detail(data.id), data);
-      void qc.invalidateQueries({ queryKey: skillKeys.list() });
-      // The Agent editor's Skills tab shows the enabled state too.
-      void qc.invalidateQueries({ queryKey: ["agent-skills"] });
-    },
+    onSuccess: (data) => onSkillSaved(qc, data),
+  });
+}
+
+/** After any save: fresh detail, list, version history and agent Skills tab. */
+function onSkillSaved(qc: ReturnType<typeof useQueryClient>, data: SkillListItem) {
+  qc.setQueryData(skillKeys.detail(data.id), data);
+  void qc.invalidateQueries({ queryKey: skillKeys.list() });
+  void qc.invalidateQueries({ queryKey: skillKeys.versions(data.id) });
+  // The Agent editor's Skills tab shows the enabled state too.
+  void qc.invalidateQueries({ queryKey: ["agent-skills"] });
+}
+
+/** Body snapshots of a skill, newest first (docs/features/skill-versions/spec.md). */
+export function useSkillVersions(id: string) {
+  return useQuery({
+    queryKey: skillKeys.versions(id),
+    queryFn: () => api.get<SkillVersion[]>(`/skills/${id}/versions`),
+  });
+}
+
+/** Save an old body as a new version. */
+export function useRestoreSkillVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) =>
+      api.post<SkillListItem>(`/skills/${id}/versions/${version}/restore`),
+    onSuccess: (data) => onSkillSaved(qc, data),
   });
 }
 
