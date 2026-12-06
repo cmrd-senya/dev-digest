@@ -14,6 +14,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Feature modules | `src/modules/<name>/routes.ts`, registered in `src/modules/index.ts` |
 | PR import + PR list aggregates | `src/modules/pulls/` (`routes.ts`, `findings.ts`, `status.ts`) |
 | Review runs, reviews, findings | `src/modules/reviews/` (`routes.ts` → `service.ts` → `run-executor.ts`; `repository/*.repo.ts`) |
+| Skills (CRUD, import preview) | `src/modules/skills/` (`import.ts` = pure .md/.zip extraction); agent links + counts in `modules/agents/repository.ts` |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |

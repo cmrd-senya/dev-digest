@@ -1,0 +1,52 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for ImportSkillModal. */
+export const s = {
+  drop: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 10,
+    padding: "36px 20px",
+    borderRadius: 8,
+    border: "1px dashed var(--border-strong)",
+    color: "var(--text-secondary)",
+    fontSize: 13,
+  } satisfies CSSProperties,
+  dropIcon: { color: "var(--text-muted)" } satisfies CSSProperties,
+  hiddenInput: { display: "none" } satisfies CSSProperties,
+  error: { color: "var(--crit)", fontSize: 12 } satisfies CSSProperties,
+  previewWrap: { display: "flex", flexDirection: "column", gap: 14 } satisfies CSSProperties,
+  trust: {
+    display: "flex",
+    gap: 10,
+    padding: "10px 12px",
+    borderRadius: 8,
+    border: "1px solid var(--warn)",
+    background: "var(--warn-bg)",
+    fontSize: 13,
+    lineHeight: 1.45,
+  } satisfies CSSProperties,
+  trustIcon: { color: "var(--warn)", flexShrink: 0, marginTop: 2 } satisfies CSSProperties,
+  trustTitle: { fontWeight: 600, marginBottom: 2 } satisfies CSSProperties,
+  metaRow: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
+  name: { fontSize: 15, fontWeight: 700 } satisfies CSSProperties,
+  from: { marginLeft: "auto", fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  box: {
+    padding: "8px 12px",
+    borderRadius: 8,
+    border: "1px solid var(--border)",
+    fontSize: 12,
+  } satisfies CSSProperties,
+  boxTitle: { fontWeight: 600, marginBottom: 6, color: "var(--text-secondary)" } satisfies CSSProperties,
+  chips: { display: "flex", flexWrap: "wrap", gap: 6 } satisfies CSSProperties,
+  list: { margin: 0, paddingLeft: 18, color: "var(--text-secondary)" } satisfies CSSProperties,
+  rendered: {
+    maxHeight: 360,
+    overflow: "auto",
+    padding: "12px 16px",
+    borderRadius: 8,
+    border: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+  } satisfies CSSProperties,
+} as const;

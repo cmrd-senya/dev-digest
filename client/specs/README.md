@@ -11,3 +11,4 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | PR findings column | server + client | [`docs/features/pr-findings-column/spec.md`](../../docs/features/pr-findings-column/spec.md) | `FindingsCell`, `PRRow`, `pulls/constants.ts` |
 | Run cost badge | server + client | [`docs/features/run-cost-badge/spec.md`](../../docs/features/run-cost-badge/spec.md) | `RunCostBadge`, trace drawer stats |
 | PR self review (skill + hooks) | tooling, all packages | [`docs/features/pr-self-review/spec.md`](../../docs/features/pr-self-review/spec.md) (draft) | UI reviewers in `routing.json`, preflight `typecheck` |
+| Skills | server + client + engine | [`docs/features/skills/spec.md`](../../docs/features/skills/spec.md) | `/skills` page, Agent editor `SkillsTab`, `AgentCard` skill count, trace skills tokens |

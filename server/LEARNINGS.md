@@ -20,6 +20,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-29: Run cost (`agent_runs.cost_usd`) uses `null` for "no data" (unknown model price, failed or cancelled run, rows from before the column existed) and never `0`, because `0` is a real value for free models and the UI shows `—` only for null. Write `costUsd: null` on every failure path of `completeAgentRun`. (`src/modules/reviews/run-executor.ts:75`, `failAll` / catch branch)
 - 2026-11-29: `MockLLMProvider` takes `costUsd` (default `0.001`; pass `null` to simulate a model with no known price). Use it instead of a custom mock when a test needs the cost path. (`src/adapters/mocks.ts:57`, `MockLLMOptions.costUsd`)
 - 2026-11-30: The PR-list aggregates (`score`, `cost_usd`, `findings`) are queried directly in the `GET /repos/:id/pulls` handler, not through a service/repository as `server/CLAUDE.md` asks; this predates the findings column, which followed the local pattern. Keep the logic pure in `modules/pulls/findings.ts` (unit-tested without Docker in `test/pulls-findings.test.ts`) and extract `pulls/repository.ts` before adding another aggregate. (`src/modules/pulls/routes.ts:127`, `findingsByPr`)
+- 2026-12-06: `text(..., { enum: [...] })` columns (e.g. `skills.source`) are checked only by TypeScript; adding a value needs no migration (`pnpm db:generate` reports no changes), but both `@devdigest/shared` copies must get it. (`src/db/schema/skills.ts:14`, `skills.source`)
 
 ## Tool & Library Notes
 
@@ -34,5 +35,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-11-29: Run Cost Badge: persisted `costUsd` from `runReview` into `agent_runs.cost_usd` (migration 0010) and returned it on `/pulls/:id/runs`, `/pulls/:id/reviews`, `/runs/:id/trace` and `/repos/:id/pulls`. Spec: `docs/features/run-cost-badge/`.
 - 2026-11-29: Fixed reviews hanging on portrait-pics PR #4920: rewrote the `sanitizeLine` regex so it can't backtrack exponentially, skipped lines over 2,000 chars in the reference scan, made `references()` pre-filter files with rg, added a 20s budget to each enrichment step, and gave reaped runs an error message.
 - 2026-11-30: PR Findings Column: `GET /repos/:id/pulls` returns `findings` (severity counts summed over the latest review of each agent + a 20-item preview) via one extra `IN` query; `latestReviewIdsByPr` / `summarizeFindings` in `modules/pulls/findings.ts`. Spec: `docs/features/pr-findings-column/`.
+- 2026-12-06: Skills: `modules/skills` (CRUD, versioned body, `.md`/`.zip` import preview via fflate + yaml), `skill_count` on agents, workspace check on link, run-executor sends enabled linked skills and stores `skills_tokens`; seed adds Test Quality Reviewer + 3 skills. Spec: `docs/features/skills/`.
 
 ## Open Questions
