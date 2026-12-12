@@ -48,7 +48,45 @@ export async function listRunsForPull(
     .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
     .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.prId, prId)))
     .orderBy(desc(t.agentRuns.ranAt));
-  return rows.map(({ run, agentName }) => ({
+  return rows.map(({ run, agentName }) => toRunSummary(run, agentName));
+}
+
+export type RunWithPr = RunSummary & {
+  pr_id: string | null;
+  pr_number: number | null;
+  /** Repo `owner/name`; null when the PR was deleted. */
+  repo: string | null;
+};
+
+/** One run by id, scoped to the workspace, with the PR and repo it belongs to. */
+export async function getAgentRun(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<RunWithPr | undefined> {
+  const [row] = await db
+    .select({
+      run: t.agentRuns,
+      agentName: t.agents.name,
+      prNumber: t.pullRequests.number,
+      repo: t.repos.fullName,
+    })
+    .from(t.agentRuns)
+    .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
+    .leftJoin(t.pullRequests, eq(t.pullRequests.id, t.agentRuns.prId))
+    .leftJoin(t.repos, eq(t.repos.id, t.pullRequests.repoId))
+    .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.id, runId)));
+  if (!row) return undefined;
+  return {
+    ...toRunSummary(row.run, row.agentName),
+    pr_id: row.run.prId,
+    pr_number: row.prNumber ?? null,
+    repo: row.repo ?? null,
+  };
+}
+
+function toRunSummary(run: typeof t.agentRuns.$inferSelect, agentName: string | null): RunSummary {
+  return {
     run_id: run.id,
     agent_id: run.agentId,
     agent_name: agentName ?? null,
@@ -65,7 +103,7 @@ export async function listRunsForPull(
     ran_at: run.ranAt ? run.ranAt.toISOString() : null,
     score: run.score,
     blockers: run.blockers,
-  }));
+  };
 }
 
 /**

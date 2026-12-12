@@ -44,7 +44,8 @@ not sent or whose snippet is not in it → dedupe against accepted/rejected rows
 replace pending rows. Runs inside the request (one bounded call, no SSE).
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
-`GET /pulls/:id/runs` (timeline), `GET /runs/:id/trace` (stored run trace).
+`GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it
+produced; polled by the devdigest-mcp server), `GET /runs/:id/trace` (stored run trace).
 
 ## Before you change
 

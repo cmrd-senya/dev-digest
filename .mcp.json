@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "type": "stdio",
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "mcp", "exec", "tsx", "src/main.ts"],
+      "env": {
+        "DEVDIGEST_API_URL": "http://127.0.0.1:3001"
+      }
+    }
+  }
+}

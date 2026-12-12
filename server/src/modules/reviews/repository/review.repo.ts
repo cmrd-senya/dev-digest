@@ -90,6 +90,37 @@ export async function reviewsForPull(
   }));
 }
 
+/** The review a run produced (reviews.run_id), with its findings and the
+ *  run's usage. Workspace-scoped; undefined while the run has no review. */
+export async function reviewForRun(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<{ review: ReviewRow; findings: FindingRow[]; usage: RunUsage | null } | undefined> {
+  const [row] = await db
+    .select({
+      review: t.reviews,
+      costUsd: t.agentRuns.costUsd,
+      tokensIn: t.agentRuns.tokensIn,
+      tokensOut: t.agentRuns.tokensOut,
+      runId: t.agentRuns.id,
+    })
+    .from(t.reviews)
+    .leftJoin(t.agentRuns, eq(t.agentRuns.id, t.reviews.runId))
+    .where(and(eq(t.reviews.workspaceId, workspaceId), eq(t.reviews.runId, runId)))
+    .orderBy(desc(t.reviews.createdAt))
+    .limit(1);
+  if (!row) return undefined;
+  const findings = await db.select().from(t.findings).where(eq(t.findings.reviewId, row.review.id));
+  return {
+    review: row.review,
+    findings,
+    usage: row.runId
+      ? { costUsd: row.costUsd ?? null, tokensIn: row.tokensIn ?? null, tokensOut: row.tokensOut ?? null }
+      : null,
+  };
+}
+
 export async function getReview(db: Db, reviewId: string): Promise<ReviewRow | undefined> {
   const [row] = await db.select().from(t.reviews).where(eq(t.reviews.id, reviewId));
   return row;

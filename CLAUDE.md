@@ -19,6 +19,7 @@ diff, store grounded findings. This file is a map; details live in the linked do
 | `client/` | Next.js web app on :3000 (pnpm) |
 | `reviewer-core/` | Pure review engine: diff -> prompt -> LLM -> grounded findings (npm) |
 | `e2e/` | Browser flows as JSON specs (npm) |
+| `mcp/` | devdigest-mcp: local stdio MCP server over the API, registered in `.mcp.json` (pnpm) |
 | `server/src/vendor/shared/` | Zod contracts, imported as `@devdigest/shared` |
 | `<package>/docs/README.md` | Code map of that package: where each concern lives, main data flows |
 | `<package>/specs/` | Feature specs scoped to that package (in `e2e/`, `specs/` holds the browser flows) |
@@ -38,6 +39,7 @@ cd server && pnpm db:generate && pnpm db:migrate                # after a schema
 
 cd client && pnpm typecheck && pnpm test
 cd reviewer-core && npm run typecheck && npm test
+cd mcp && pnpm typecheck && pnpm test     # needs no API, DB or Docker
 ./scripts/e2e.sh                 # e2e on its own ports and throwaway DB
 ```
 
@@ -89,6 +91,8 @@ cd reviewer-core && npm run typecheck && npm test
 Read the matching doc before starting the task; do not guess from memory.
 - Changing the review pipeline, prompt assembly or grounding: read `reviewer-core/README.md`.
 - Adding or changing an API route, env var or server module: read `server/README.md`.
+- Changing an MCP tool, its description or output: read `mcp/CLAUDE.md` and
+  `docs/features/devdigest-mcp/spec.md`.
 - Touching indexing, the repo map or anything under `modules/repo-intel`: read
   `server/src/modules/repo-intel/README.md`.
 - Adding a page, hook or UI component: read `client/README.md` and `client/src/vendor/ui/README.md`.

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Finding, Verdict } from './findings.js';
 import { Intent, SmartDiff } from './brief.js';
+import { RunSummary } from './trace.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -60,6 +61,24 @@ export const ReviewRunResponse = z.object({
   reviews: z.array(ReviewRecord),
 });
 export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
+
+/**
+ * Response of `GET /runs/:id`: one agent run (status, usage, score, blockers)
+ * plus the review it produced, if any. `review` is null while the run is
+ * running and when it failed or was cancelled. Used by the devdigest-mcp
+ * server (docs/features/devdigest-mcp); the web app does not read it, so the
+ * client copy of this file does not carry it.
+ */
+export const RunDetail = z.object({
+  run: RunSummary.extend({
+    pr_id: z.string().nullable(),
+    pr_number: z.number().int().nullable(),
+    /** Repo `owner/name`; null when the PR was deleted. */
+    repo: z.string().nullable(),
+  }),
+  review: ReviewRecord.nullable(),
+});
+export type RunDetail = z.infer<typeof RunDetail>;
 
 /** Intent persisted for a PR (the Intent plus the pr_id it scopes). */
 export const PrIntentRecord = Intent.extend({ pr_id: z.string() });

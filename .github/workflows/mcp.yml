@@ -1,0 +1,55 @@
+# mcp suite — the devdigest-mcp stdio server (@devdigest/mcp).
+# A thin adapter over the DevDigest HTTP API: tests use a fake API and an
+# in-memory MCP transport, plus one stdio smoke that spawns src/main.ts.
+# No Docker, no API, no LLM.
+#
+# server/src/vendor/shared/** is in the path filter because mcp type-checks
+# against those contracts (type-only imports via a tsconfig alias). zod for
+# them resolves from mcp/node_modules, so server deps are not installed.
+name: mcp
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mcp/**'
+      - 'server/src/vendor/shared/**'
+      - '.github/workflows/mcp.yml'
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - 'server/src/vendor/shared/**'
+      - '.github/workflows/mcp.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mcp/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
