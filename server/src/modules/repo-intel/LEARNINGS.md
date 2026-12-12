@@ -12,6 +12,11 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-12-12: Do not trust `file_facts.endpoints` of test files: the extractor records `app.inject({ url: '/agents/${id}' })` calls in `*.it.test.ts` as endpoints, and tests import most modules, so they flooded every symbol with fake routes. Skip test paths when walking and attributing. (`src/modules/repo-intel/service.ts:816`, `isTestPath`)
 
+- 2026-12-12: Blast radius found 1 of 4 real endpoints for PR 306 of `ai-agentic-engineering-neo/dev-digest`, because endpoints come only from callers' files: a changed `routes.ts` plugin registered via `Object.values(modules)` (`server/src/app.ts:182`) has no references, so its own routes are never counted. Add the changed file's own `file_facts` to its symbols' endpoints. (`src/modules/repo-intel/service.ts:426`, `tryPersistentBlast`)
+- 2026-12-12: `extractEndpoints` matches line by line, so it misses `app.post(` with the path on the next line (`POST /pulls/:id/review`, `GET /runs/:id/events` in `reviews/routes.ts`); match across lines before relying on `file_facts.endpoints`. (`server/src/adapters/codeindex/extract.ts:194`, `extractEndpoints`)
+- 2026-12-12: Callers imported through an `index.ts` re-export (`PRRow`, `TraceBody` in the client) get `references.decl_file = NULL` and are dropped from blast callers, which only count resolved references; resolve `export { X } from './X'` before filtering. (`src/modules/repo-intel/repository.ts:389`, `decl_file` resolution)
+- 2026-12-12: "Changed symbols" are every declaration in a changed file of the base-commit index, not the diff hunks, so a PR lists untouched neighbours (13 of 20 on PR 306) and omits symbols the PR adds, plus anything under the excluded `vendor/` dir (shared Zod contracts). Intersect declarations with hunk line ranges and say in the report that new symbols are missing. (`src/modules/repo-intel/service.ts:369`, `tryPersistentBlast`)
+
 ## Codebase Patterns
 
 ## Tool & Library Notes
