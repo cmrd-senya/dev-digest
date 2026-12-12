@@ -34,6 +34,12 @@ request and hovering makes none.
 `FindingCard`. Accept / dismiss (`useFindingAction`) invalidates
 `["reviews", prId]`, and every count recomputes from the refetched props.
 
+**PR detail → Overview → Blast radius.** `OverviewTab` → `BlastRadius`
+(`OverviewTab/_components/BlastRadius/`) → `usePrBlast(prId)` (key `["blast", prId]`,
+`GET /pulls/:id/blast`). Callers link to GitHub at `source_ref` (the indexed commit).
+When `degraded`, `ResyncButton` posts `/repos/:id/resync`, polls index-state until
+`updatedAt` moves, then invalidates `["blast", prId]`. Strings: `messages/en/blast.json`.
+
 **Live runs.** Progress arrives over SSE (`useRunEvents`), never polling; on
 completion the runs / reviews queries are invalidated.
 

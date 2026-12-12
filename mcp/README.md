@@ -13,7 +13,7 @@ running (`./scripts/dev.sh`). Spec: [`../docs/features/devdigest-mcp/spec.md`](.
 | `run_agent_on_pr` | Starts a review of `owner/name` PR #N with one agent, waits up to `wait_seconds` (default 90), returns verdict + findings | yes (spends LLM tokens) |
 | `get_findings` | Verdict + findings of an earlier run by `run_id` | no |
 | `get_conventions` | Accepted coding conventions of a repo, with evidence location | no |
-| `get_blast_radius` | Not implemented yet; returns an error naming the alternatives | no |
+| `get_blast_radius` | Impact map of `owner/name` PR #N: changed symbols, their callers (`file:line`), affected endpoints and crons, read from the repo index (`GET /pulls/:id/blast`) | no |
 
 The verdict is computed from the grounded findings: none → `approve`, findings
 that trip the agent's gate → `request_changes`, otherwise `comment`.

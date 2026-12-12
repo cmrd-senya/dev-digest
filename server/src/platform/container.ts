@@ -33,6 +33,8 @@ import { readContainedFile } from './contained-read.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { createConventionsService, type ConventionsService } from '../modules/conventions/index.js';
 import { DrizzleConventionsRepository } from '../modules/conventions/repository.js';
+import { createBlastService, type BlastService } from '../modules/blast/index.js';
+import { DrizzleBlastRepository } from '../modules/blast/repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -77,6 +79,7 @@ export class Container {
   private _agentsRepo?: AgentsRepository;
   private _reviewRepo?: ReviewRepository;
   private _conventions?: ConventionsService;
+  private _blast?: BlastService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -115,6 +118,17 @@ export class Container {
       readFile: readContainedFile,
       resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'conventions'),
       llm: (provider) => this.llm(provider),
+    }));
+  }
+
+  /** Blast Radius: PR files + one repo-intel facade read (no parsing, no model). */
+  get blast(): BlastService {
+    return (this._blast ??= createBlastService({
+      store: new DrizzleBlastRepository(this.db),
+      intel: {
+        getBlastRadius: (repoId, files) => this.repoIntel.getBlastRadius(repoId, files),
+        getIndexState: (repoId) => this.repoIntel.getIndexState(repoId),
+      },
     }));
   }
 

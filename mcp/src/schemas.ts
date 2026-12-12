@@ -116,3 +116,36 @@ export const ConventionsShape = {
   content_trust: z.string(),
 };
 export type Conventions = z.infer<z.ZodObject<typeof ConventionsShape>>;
+
+export const BLAST_REASONS = ['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data'] as const;
+
+export const BlastGroupOut = z.object({
+  symbol: z.string(),
+  callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+  endpoints_affected: z.array(z.string()),
+  crons_affected: z.array(z.string()),
+});
+export type BlastGroupOut = z.infer<typeof BlastGroupOut>;
+
+export const BlastRadiusShape = {
+  repo: z.string(),
+  pr: z.number().int(),
+  summary: z.string(),
+  changed_files: z.number().int(),
+  stats: z.object({
+    symbols: z.number().int(),
+    callers: z.number().int(),
+    endpoints: z.number().int(),
+    crons: z.number().int(),
+  }),
+  degraded: z.boolean(),
+  reason: z.enum(BLAST_REASONS).nullable(),
+  impacted_endpoints: z.array(z.string()),
+  impacted_crons: z.array(z.string()),
+  returned: z.number().int(),
+  truncated: z.boolean(),
+  downstream: z.array(BlastGroupOut),
+  next_step: z.string().nullable(),
+  content_trust: z.string(),
+};
+export type BlastRadiusOut = z.infer<z.ZodObject<typeof BlastRadiusShape>>;

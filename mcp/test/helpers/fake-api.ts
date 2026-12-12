@@ -1,4 +1,4 @@
-import type { Agent, ConventionCandidate, ConventionList, PrMeta, Repo, RunDetail } from '@devdigest/shared';
+import type { Agent, BlastRadiusReport, ConventionCandidate, ConventionList, PrMeta, Repo, RunDetail } from '@devdigest/shared';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -152,6 +152,32 @@ export function convention(overrides: Partial<ConventionCandidate> = {}): Conven
 }
 
 /** In-memory API with call log; override any method per test. */
+export function blastReport(overrides: Partial<BlastRadiusReport> = {}): BlastRadiusReport {
+  return {
+    changed_symbols: [{ name: 'rateLimit', file: 'src/middleware/ratelimit.ts', kind: 'function' }],
+    changed_files: 1,
+    downstream: [
+      {
+        symbol: 'rateLimit',
+        callers: [
+          { name: 'publicRouter', file: 'src/api/public/index.ts', line: 23 },
+          { name: 'app', file: 'src/server.ts', line: 88 },
+        ],
+        endpoints_affected: ['GET /api/public/items'],
+        crons_affected: ['reset-rate-buckets'],
+      },
+    ],
+    summary: '1 changed symbol · 2 callers · 1 endpoint · 1 cron',
+    stats: { symbols: 1, callers: 2, endpoints: 1, crons: 1 },
+    impacted_endpoints: ['GET /api/public/items'],
+    impacted_crons: ['reset-rate-buckets'],
+    source_ref: 'abc',
+    degraded: false,
+    reason: null,
+    ...overrides,
+  };
+}
+
 export class FakeApi implements DevDigestApi {
   readonly baseUrl = 'http://fake';
   calls: string[] = [];
@@ -163,6 +189,7 @@ export class FakeApi implements DevDigestApi {
   runs: RunDetail[] = [runDetail()];
   conventions: ConventionList = { candidates: [convention()], last_scan_at: '2026-12-12T00:00:00.000Z', sample_count: 12 };
   startError: ApiError | null = null;
+  blast: BlastRadiusReport = blastReport();
 
   async listRepos() {
     this.calls.push('listRepos');
@@ -196,6 +223,10 @@ export class FakeApi implements DevDigestApi {
   async listConventions(repoId: string) {
     this.calls.push(`listConventions ${repoId}`);
     return this.conventions;
+  }
+  async getBlast(prId: string) {
+    this.calls.push(`getBlast ${prId}`);
+    return this.blast;
   }
 }
 

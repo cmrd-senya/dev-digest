@@ -8,3 +8,4 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Feature | Scope | Spec | MCP surface |
 |---|---|---|---|
 | devdigest-mcp | server + mcp | [`docs/features/devdigest-mcp/spec.md`](../../docs/features/devdigest-mcp/spec.md) | the package itself: five tools, stdio entry, `.mcp.json` |
+| Blast Radius | server + client + mcp | [`docs/features/blast-radius/spec.md`](../../docs/features/blast-radius/spec.md) | `get_blast_radius` (real tool over `GET /pulls/:id/blast`) |

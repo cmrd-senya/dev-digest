@@ -26,15 +26,21 @@ const CLOSE = '</untrusted_pr_content>';
  */
 export function ok<T extends Record<string, unknown>>(
   structured: T,
-  untrustedKey?: keyof T & string,
+  untrustedKey?: UntrustedKeys<T>,
 ): CallToolResult {
   return { structuredContent: structured, content: [{ type: 'text', text: toText(structured, untrustedKey) }] };
 }
 
-export function toText<T extends Record<string, unknown>>(structured: T, untrustedKey?: keyof T & string): string {
+/** One key, or several when a result carries more than one repo/PR-derived field. */
+export type UntrustedKeys<T> = (keyof T & string) | readonly (keyof T & string)[];
+
+export function toText<T extends Record<string, unknown>>(structured: T, untrustedKey?: UntrustedKeys<T>): string {
   if (!untrustedKey) return JSON.stringify(structured);
-  const { [untrustedKey]: untrusted, ...trusted } = structured;
-  const inner = JSON.stringify({ [untrustedKey]: untrusted }).replace(/</g, '\\u003c');
+  const keys: readonly string[] = typeof untrustedKey === 'string' ? [untrustedKey] : untrustedKey;
+  const trusted: Record<string, unknown> = {};
+  const untrusted: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(structured)) (keys.includes(k) ? untrusted : trusted)[k] = v;
+  const inner = JSON.stringify(untrusted).replace(/</g, '\\u003c');
   return `${JSON.stringify(trusted)}\n${OPEN}\n${inner}\n${CLOSE}`;
 }
 

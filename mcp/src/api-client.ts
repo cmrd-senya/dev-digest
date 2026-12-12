@@ -3,6 +3,7 @@
 // typecheck time, so a contract change that breaks this adapter fails `tsc`.
 import type {
   Agent,
+  BlastRadiusReport,
   ConventionList,
   PrMeta,
   Repo,
@@ -31,6 +32,8 @@ export interface DevDigestApi {
   startReview(prId: string, agentId: string): Promise<ReviewRunResponse>;
   getRun(runId: string): Promise<RunDetail>;
   listConventions(repoId: string): Promise<ConventionList>;
+  /** Blast radius of a PR, read from the repo-intel index (no model call). */
+  getBlast(prId: string): Promise<BlastRadiusReport>;
 }
 
 /** The API answered with a non-2xx status. */
@@ -99,6 +102,10 @@ export class HttpApiClient implements DevDigestApi {
 
   listConventions(repoId: string): Promise<ConventionList> {
     return this.request('GET', `/repos/${enc(repoId)}/conventions`);
+  }
+
+  getBlast(prId: string): Promise<BlastRadiusReport> {
+    return this.request('GET', `/pulls/${enc(prId)}/blast`);
   }
 
   private async request<T>(

@@ -1,5 +1,5 @@
 import type { RunDetail } from '@devdigest/shared';
-import { CONTENT_TRUST, toText } from './result.js';
+import { CONTENT_TRUST, toText, type UntrustedKeys } from './result.js';
 import {
   SEVERITIES,
   type FindingOut,
@@ -121,10 +121,11 @@ export function toRunFindings(
 export function fitBudget<T extends { returned: number; truncated: boolean } & Record<string, unknown>>(
   result: T,
   listKey: keyof T & string,
+  untrustedKeys: UntrustedKeys<T> = listKey,
 ): T {
   const list = result[listKey] as unknown[];
   let out = result;
-  while (list.length > 0 && toText(out, listKey).length > TEXT_BUDGET_CHARS) {
+  while (list.length > 0 && toText(out, untrustedKeys).length > TEXT_BUDGET_CHARS) {
     list.pop();
     out = { ...out, returned: list.length, truncated: true };
   }

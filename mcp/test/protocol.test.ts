@@ -29,8 +29,7 @@ describe('MCP protocol surface (spec R1, R3)', () => {
       expect(tool.description!.length).toBeLessThan(1000);
       expect(tool.annotations).toBeDefined();
       expect(tool.annotations!.destructiveHint).toBe(false);
-      if (tool.name === 'get_blast_radius') expect(tool.outputSchema).toBeUndefined();
-      else expect(tool.outputSchema).toBeDefined();
+      expect(tool.outputSchema).toBeDefined();
     }
 
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));

@@ -32,3 +32,8 @@ the run).
 
 **get_conventions.** `GET /repos` → `GET /repos/:id/conventions` → filter by status
 → cap and budget.
+
+**get_blast_radius.** `GET /repos` → `GET /repos/:id/pulls` (number → id) →
+`GET /pulls/:id` (refresh files) → `GET /pulls/:id/blast` → `toOutput` + `next_step`
+→ budget. `downstream`, `impacted_endpoints` and `impacted_crons` come from repo code
+and go in the untrusted block (`ok(result, [...keys])`).

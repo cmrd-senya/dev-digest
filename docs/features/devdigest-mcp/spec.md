@@ -72,7 +72,7 @@ User stories. As a developer in an agent session I can:
 | `run_agent_on_pr` | `repo` (`owner/name`), `pr` (int ≥ 1), `agent` (id or name), `wait_seconds?` (0–110, default 90), `severity_min?`, `limit?` (1–50, default 20) | `RunFindings` | not read-only, not destructive, open-world |
 | `get_findings` | `run_id` (uuid), `severity_min?`, `limit?` | `RunFindings` | read-only, idempotent |
 | `get_conventions` | `repo`, `status?` (`accepted`\|`pending`\|`all`, default `accepted`), `limit?` (1–50, default 30), `include_snippets?` (default `false`) | `{ repo, last_scan_at, total, returned, truncated, conventions: [{ id, rule, category, evidence_path, evidence_start_line, evidence_end_line, confidence, status, snippet? ≤400 }], next_step, content_trust }` (rule ≤300) | read-only |
-| `get_blast_radius` | `repo`, `pr` | always `isError`: not implemented yet + alternatives | read-only |
+| `get_blast_radius` | `repo`, `pr` | impact map over `GET /pulls/:id/blast` (implemented by [Blast Radius](../blast-radius/spec.md); was a stub) | read-only |
 
 `RunFindings = { status, run_id, repo, pr, agent_id, agent_name, verdict, score,
 counts: { critical, warning, suggestion }, total_findings, returned, truncated,
