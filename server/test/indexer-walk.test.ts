@@ -66,6 +66,15 @@ describe('walkClone', () => {
     }
   });
 
+  it('walks a vendor dir under src (first-party copy), not a root-level one', async () => {
+    await writeFileAt(root, 'server/src/vendor/shared/contracts.ts', 'export {}');
+    await writeFileAt(root, 'vendor/dep/lib.ts', 'export {}');
+    await writeFileAt(root, 'pkg/vendor/dep/lib.ts', 'export {}');
+
+    const result = await walkClone(root);
+    expect(result.files).toEqual(['server/src/vendor/shared/contracts.ts']);
+  });
+
   it('counts files > MAX_FILE_SIZE in skippedTooLarge and omits them', async () => {
     // Just over the limit — the constant is large (400 KB) so we stay
     // realistic instead of allocating 401 KB. Write exactly MAX_FILE_SIZE + 1 bytes.

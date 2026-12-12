@@ -92,6 +92,13 @@
       "when": 1796593648512,
       "tag": "0012_panoramic_human_fly",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797101264925,
+      "tag": "0013_empty_serpent_society",
+      "breakpoints": true
     }
   ]
 }

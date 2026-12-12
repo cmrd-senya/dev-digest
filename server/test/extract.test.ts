@@ -4,6 +4,7 @@ import {
   extractReferences,
   extractEndpoints,
   extractCrons,
+  extractFactSites,
   MAX_REFERENCE_LINE_LENGTH,
 } from '../src/adapters/codeindex/extract.js';
 
@@ -120,5 +121,48 @@ jobs.register('poll_repo', handler);
     const crons = extractCrons(src);
     expect(crons.some((c) => c.includes('*/5'))).toBe(true);
     expect(crons).toContain('job:poll_repo');
+  });
+
+  it('detects a registration whose path is on the next line', () => {
+    const src = `
+  app.post(
+    '/pulls/:id/review',
+    { schema: { params: IdParams } },
+    async (req) => service.runReview(req.params.id),
+  );
+`;
+    expect(extractEndpoints(src)).toEqual(['POST /pulls/:id/review']);
+  });
+});
+
+describe('extractFactSites (spec R6.3)', () => {
+  it('spans each registration from its line to the closing parenthesis', () => {
+    const src = [
+      "app.get('/a', async () => {", // 1
+      "  const s = ')';", // 2: a paren in a string does not close the call
+      '  // ) nor in a comment', // 3
+      '  return run(1);', // 4
+      '});', // 5
+      'app.post(', // 6
+      "  '/b',", // 7
+      '  (req) => go(req),', // 8
+      ');', // 9
+      "cron.schedule('*/5 * * * *', () => poll());", // 10
+    ].join('\n');
+    expect(extractFactSites(src)).toEqual([
+      { kind: 'endpoint', value: 'GET /a', line: 1, endLine: 5 },
+      { kind: 'endpoint', value: 'POST /b', line: 6, endLine: 9 },
+      { kind: 'cron', value: '*/5 * * * *', line: 10, endLine: 10 },
+    ]);
+  });
+
+  it('ignores commented-out registrations', () => {
+    expect(extractFactSites("// app.get('/old', h);\n")).toEqual([]);
+  });
+
+  it('keeps an unbalanced registration on its own line', () => {
+    expect(extractFactSites("app.get('/x', (")).toEqual([
+      { kind: 'endpoint', value: 'GET /x', line: 1, endLine: 1 },
+    ]);
   });
 });

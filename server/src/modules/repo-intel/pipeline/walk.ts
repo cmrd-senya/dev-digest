@@ -3,7 +3,9 @@
  *
  * Walks a clone directory and returns the set of files the parse phase should
  * process, applying:
- *   - EXCLUDED_DIRS  (node_modules, dist, build, coverage, .next, out, vendor, .git)
+ *   - EXCLUDED_DIRS  (node_modules, dist, build, coverage, .next, out, vendor, .git);
+ *                    a `vendor` dir under `src/` is first-party and IS walked
+ *                    (`isFirstPartyVendor`).
  *   - SUPPORTED_EXT  (.ts, .tsx, .js, .jsx, .mjs, .cjs)
  *   - MAX_FILE_SIZE  (400 KB) — files larger than this are counted in
  *                    `stats.skippedTooLarge` and left out of the result.
@@ -70,6 +72,16 @@ export async function walkClone(root: string): Promise<WalkResult> {
   return { files: out, stats };
 }
 
+/**
+ * A `vendor` dir under a `src` dir (e.g. `server/src/vendor/shared`) holds the
+ * project's own copied code, not third-party packages, so it is indexed (blast
+ * spec R6.7). Root-level `vendor/` (Go, PHP, Ruby deps) stays excluded.
+ */
+export function isFirstPartyVendor(root: string, dir: string, name: string): boolean {
+  if (name !== 'vendor') return false;
+  return relative(root, dir).split(sep).includes('src');
+}
+
 async function walkDir(
   root: string,
   dir: string,
@@ -90,7 +102,7 @@ async function walkDir(
     const name = entry.name;
 
     if (entry.isDirectory()) {
-      if (EXCLUDED_SET.has(name)) continue;
+      if (EXCLUDED_SET.has(name) && !isFirstPartyVendor(root, dir, name)) continue;
       await walkDir(root, join(dir, name), out, stats);
       continue;
     }

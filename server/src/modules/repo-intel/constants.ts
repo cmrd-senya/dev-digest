@@ -35,8 +35,20 @@ export const MAX_CALLERS_PER_SYMBOL = 20;
  *
  * v2 (T3): graph + decl_file resolution + file_rank + repo-map landed, so every
  * T2 `partial` index must be rebuilt to gain the rank-driven data.
+ *
+ * v3 (blast spec R6): `file_facts.sites` with line ranges, multi-line routes,
+ * exported `const` symbols, first-party `src/**\/vendor` walked.
  */
-export const INDEXER_VERSION = 2;
+export const INDEXER_VERSION = 3;
+
+/**
+ * Hops of the reference walk that attributes endpoints/crons to a changed
+ * symbol (changed symbol → caller → caller's caller …, blast spec R6.4).
+ */
+export const ENDPOINT_WALK_HOPS = 4;
+
+/** Upper bound on (file, symbol) nodes one endpoint walk visits. */
+export const MAX_ENDPOINT_WALK_NODES = 300;
 
 // --- [T2] Full-index limits (documented now, enforced in the pipeline) ------
 export const MAX_INDEXED_FILES = 5000;

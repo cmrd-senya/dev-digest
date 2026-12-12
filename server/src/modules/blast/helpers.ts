@@ -17,7 +17,8 @@ export interface BlastFacadeResult {
   changedSymbols: { file: string; name: string; kind: string }[];
   callers: { file: string; symbol: string; viaSymbol: string; line: number; rank: number }[];
   impactedEndpoints: string[];
-  factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
+  /** Endpoints/crons per changed symbol name (spec R6.4); absent on the fallback. */
+  factsBySymbol?: Record<string, { endpoints: string[]; crons: string[] }>;
   degraded?: boolean;
   reason?: BlastDegradedReason;
 }
@@ -64,17 +65,19 @@ export function mapBlastResult(
     g.topRank = Math.max(g.topRank, c.rank);
   }
 
-  // R2.4: endpoints/crons per group from the caller files' precomputed facts.
-  const facts = result.factsByFile ?? {};
-  for (const g of groups.values()) {
-    const endpoints = new Set<string>();
-    const crons = new Set<string>();
-    for (const file of new Set(g.impact.callers.map((c) => c.file))) {
-      for (const e of facts[file]?.endpoints ?? []) endpoints.add(e);
-      for (const cr of facts[file]?.crons ?? []) crons.add(cr);
+  // R2.4: endpoints/crons per symbol, as the facade attributed them. R2.1: a
+  // symbol with endpoints but no callers (a changed route handler) still gets
+  // a group.
+  const facts = result.factsBySymbol ?? {};
+  for (const [symbol, f] of Object.entries(facts)) {
+    if (f.endpoints.length === 0 && f.crons.length === 0) continue;
+    let g = groups.get(symbol);
+    if (!g) {
+      g = { impact: { symbol, callers: [], endpoints_affected: [], crons_affected: [] }, topRank: 0 };
+      groups.set(symbol, g);
     }
-    g.impact.endpoints_affected = [...endpoints];
-    g.impact.crons_affected = [...crons];
+    g.impact.endpoints_affected = [...new Set(f.endpoints)];
+    g.impact.crons_affected = [...new Set(f.crons)];
   }
 
   // R2.5: most important first.

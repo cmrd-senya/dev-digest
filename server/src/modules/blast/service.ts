@@ -10,6 +10,8 @@ export interface BlastPull {
   defaultBranch: string;
   /** Paths from the PR's persisted `pr_files`. */
   changedFiles: string[];
+  /** Unified diff per path (`pr_files.patch`; null for binary or oversized files). */
+  patches: Record<string, string | null>;
 }
 
 export interface BlastStore {
@@ -18,7 +20,11 @@ export interface BlastStore {
 
 /** The two repo-intel facade reads this feature uses. Both never throw. */
 export interface BlastIntel {
-  getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastFacadeResult>;
+  getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    patches: Record<string, string | null>,
+  ): Promise<BlastFacadeResult>;
   getIndexState(repoId: string): Promise<{ lastIndexedSha: string }>;
 }
 
@@ -58,7 +64,7 @@ export class BlastService {
       pull.changedFiles.length === 0
         ? emptyBlastReport(sourceRef)
         : mapBlastResult(
-            await this.deps.intel.getBlastRadius(pull.repoId, pull.changedFiles),
+            await this.deps.intel.getBlastRadius(pull.repoId, pull.changedFiles, pull.patches),
             sourceRef,
             pull.changedFiles.length,
           );

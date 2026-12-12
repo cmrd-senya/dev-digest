@@ -20,7 +20,7 @@ const RESULT: BlastResult = {
     { file: 'src/server.ts', symbol: 'app', viaSymbol: 'rateLimit', line: 88, rank: 0.5 },
   ],
   impactedEndpoints: ['GET /api/public/items'],
-  factsByFile: { 'src/api/public/index.ts': { endpoints: ['GET /api/public/items'], crons: [] } },
+  factsBySymbol: { rateLimit: { endpoints: ['GET /api/public/items'], crons: [] } },
   degraded: false,
 };
 
@@ -28,7 +28,7 @@ const RESULT: BlastResult = {
 d('GET /pulls/:id/blast (Testcontainers pg)', () => {
   let pg: PgFixture;
   let prId: string;
-  const calls: { repoId: string; files: string[] }[] = [];
+  const calls: { repoId: string; files: string[]; patches: Record<string, string | null> }[] = [];
 
   beforeAll(async () => {
     pg = await startPg();
@@ -42,8 +42,8 @@ d('GET /pulls/:id/blast (Testcontainers pg)', () => {
 
   function appWith(result: BlastResult, llm = new MockLLMProvider('openai')) {
     const repoIntel = {
-      getBlastRadius: async (repoId: string, files: string[]) => {
-        calls.push({ repoId, files });
+      getBlastRadius: async (repoId: string, files: string[], patches: Record<string, string | null>) => {
+        calls.push({ repoId, files, patches });
         return result;
       },
       getIndexState: async () => ({ lastIndexedSha: 'deadbeef' }),
@@ -66,6 +66,8 @@ d('GET /pulls/:id/blast (Testcontainers pg)', () => {
     expect(calls).toHaveLength(1);
     const files = await pg.handle.db.select().from(t.prFiles).where(eq(t.prFiles.prId, prId));
     expect(calls[0]!.files.sort()).toEqual([...new Set(files.map((f) => f.path))].sort());
+    // Each file's diff goes along, so changed symbols can be scoped to hunks (R6.1).
+    for (const f of files) expect(calls[0]!.patches[f.path]).toBe(f.patch ?? null);
     expect(llm.calls).toHaveLength(0);
 
     expect(body.downstream).toEqual([

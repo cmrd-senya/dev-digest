@@ -45,10 +45,13 @@ not sent or whose snippet is not in it → dedupe against accepted/rejected rows
 replace pending rows. Runs inside the request (one bounded call, no SSE).
 
 **Blast radius.** `GET /pulls/:id/blast` (blast `routes.ts`) → `BlastService.forPull`:
-the PR's `pr_files` paths → one `repoIntel.getBlastRadius` call (persistent index;
-ripgrep fallback tagged `degraded`) → `mapBlastResult` groups the flat callers by
-`viaSymbol`, attributes endpoints/crons from `factsByFile`, builds stats + summary →
-validated by the `BlastRadiusReport` response schema. No model call.
+the PR's `pr_files` paths and patches → one `repoIntel.getBlastRadius` call
+(persistent index; ripgrep fallback tagged `degraded`). The facade scopes changed
+symbols to the diff hunks (`repo-intel/diff.ts`) and walks references into route
+and cron handlers (`repo-intel/blast-walk.ts`, over `file_facts.sites`) →
+`mapBlastResult` groups the flat callers by `viaSymbol`, takes endpoints/crons from
+`factsBySymbol`, builds stats + summary → validated by the `BlastRadiusReport`
+response schema. No model call.
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
 `GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it

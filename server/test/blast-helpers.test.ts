@@ -24,10 +24,9 @@ const BASE: BlastFacadeResult = {
     caller('bucketKey', 'src/jobs/reset-buckets.ts', 8, 0.2, 'resetBuckets'),
   ],
   impactedEndpoints: ['GET /api/public/items', 'POST /api/public/webhooks'],
-  factsByFile: {
-    'src/api/public/index.ts': { endpoints: ['GET /api/public/items'], crons: [] },
-    'src/api/public/webhooks.ts': { endpoints: ['POST /api/public/webhooks'], crons: [] },
-    'src/jobs/reset-buckets.ts': { endpoints: [], crons: ['reset-rate-buckets'] },
+  factsBySymbol: {
+    rateLimit: { endpoints: ['GET /api/public/items', 'POST /api/public/webhooks'], crons: [] },
+    bucketKey: { endpoints: [], crons: ['reset-rate-buckets'] },
   },
   degraded: false,
 };
@@ -45,12 +44,29 @@ describe('mapBlastResult', () => {
     ]);
   });
 
-  it('attributes endpoints and crons to the symbol whose callers live in that file', () => {
+  it('attributes endpoints and crons as the facade found them per symbol', () => {
     const [rate, bucket] = mapBlastResult(BASE, null, 2).downstream;
     expect(rate!.endpoints_affected).toEqual(['GET /api/public/items', 'POST /api/public/webhooks']);
     expect(rate!.crons_affected).toEqual([]);
     expect(bucket!.endpoints_affected).toEqual([]);
     expect(bucket!.crons_affected).toEqual(['reset-rate-buckets']);
+  });
+
+  it('keeps a symbol with endpoints but no callers (a changed route handler)', () => {
+    const report = mapBlastResult(
+      {
+        changedSymbols: [{ name: 'pullsRoutes', file: 'src/modules/pulls/routes.ts', kind: 'function' }],
+        callers: [],
+        impactedEndpoints: ['GET /repos/:id/pulls'],
+        factsBySymbol: { pullsRoutes: { endpoints: ['GET /repos/:id/pulls'], crons: [] } },
+      },
+      null,
+      1,
+    );
+    expect(report.downstream).toEqual([
+      { symbol: 'pullsRoutes', callers: [], endpoints_affected: ['GET /repos/:id/pulls'], crons_affected: [] },
+    ]);
+    expect(report.stats).toEqual({ symbols: 1, callers: 0, endpoints: 1, crons: 0 });
   });
 
   it('computes stats and a plain summary from the mapped data', () => {
@@ -105,8 +121,8 @@ describe('mapBlastResult', () => {
     expect(report.downstream.map((d) => d.symbol)).toEqual(['rateLimit', 'bucketKey']);
   });
 
-  it('keeps fallback endpoints that cannot be attributed (no factsByFile)', () => {
-    const { factsByFile: _drop, ...rest } = BASE;
+  it('keeps fallback endpoints that cannot be attributed (no factsBySymbol)', () => {
+    const { factsBySymbol: _drop, ...rest } = BASE;
     const report = mapBlastResult({ ...rest, degraded: true, reason: 'no_data' }, null, 2);
     expect(report.downstream.every((d) => d.endpoints_affected.length === 0)).toBe(true);
     expect(report.impacted_endpoints).toEqual(['GET /api/public/items', 'POST /api/public/webhooks']);
@@ -121,7 +137,7 @@ describe('mapBlastResult', () => {
   });
 
   it('returns no downstream when nothing calls the changed symbols', () => {
-    const report = mapBlastResult({ ...BASE, callers: [], impactedEndpoints: [], factsByFile: {} }, null, 2);
+    const report = mapBlastResult({ ...BASE, callers: [], impactedEndpoints: [], factsBySymbol: {} }, null, 2);
     expect(report.downstream).toEqual([]);
     expect(report.stats).toEqual({ symbols: 3, callers: 0, endpoints: 0, crons: 0 });
   });

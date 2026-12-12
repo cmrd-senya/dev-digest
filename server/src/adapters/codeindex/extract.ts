@@ -187,40 +187,121 @@ export function extractReferences(content: string, symbol: string): ExtractedRef
 }
 
 /**
- * Heuristic endpoint detector: HTTP route registrations in a file.
- * Catches Fastify/Express style `app.get('/path', ...)`, `router.post(...)`,
- * `app.get<...>('/path')`, and `route({ method, url })`. Returns "METHOD /path".
+ * One route or schedule registration in a file. `line`..`endLine` (1-based,
+ * inclusive) spans the registration call up to its closing parenthesis, so a
+ * reference inside that range belongs to this handler.
  */
-export function extractEndpoints(content: string): string[] {
-  const out = new Set<string>();
-  const lines = content.split('\n');
-  const verbRe =
-    /\b(?:app|router|fastify|server|api)\.(get|post|put|patch|delete|options|head)\s*(?:<[^>]*>)?\s*\(\s*(['"`])([^'"`]+)\2/i;
-  const routeObjRe = /method\s*:\s*['"`](GET|POST|PUT|PATCH|DELETE)['"`][\s\S]*?url\s*:\s*['"`]([^'"`]+)['"`]/i;
-  for (const raw of lines) {
-    const m = raw.match(verbRe);
-    if (m) out.add(`${m[1]!.toUpperCase()} ${m[3]}`);
-    const r = raw.match(routeObjRe);
-    if (r) out.add(`${r[1]!.toUpperCase()} ${r[2]}`);
+export interface FactSite {
+  kind: 'endpoint' | 'cron';
+  /** "METHOD /path" for an endpoint; the cron expression or `job:<kind>` for a cron. */
+  value: string;
+  line: number;
+  endLine: number;
+}
+
+// `app.get('/p'`, `router.post<T>(\n  '/p'` — whitespace (newlines included) may
+// sit between the parts, so multi-line registrations are found.
+const VERB_RE =
+  /\b(?:app|router|fastify|server|api)\.(get|post|put|patch|delete|options|head)\s*(?:<[^>()]*>)?\s*\(\s*(['"`])([^'"`\n]+)\2/gi;
+const ROUTE_OBJ_RE = /method\s*:\s*['"`](GET|POST|PUT|PATCH|DELETE)['"`][\s\S]{0,300}?url\s*:\s*['"`]([^'"`\n]+)['"`]/gi;
+const CRON_EXPR_RE = /\b(?:cron|schedule|CronJob)\s*[.(]?\s*\(?\s*['"`]([^'"`\n]*(?:\*|\d+\s+\d+)[^'"`\n]*)['"`]/gi;
+const JOB_KIND_RE = /\b(?:register|enqueue)\s*\(\s*(?:[A-Za-z0-9_$.]+\s*,\s*)?['"`]([a-z][a-z0-9_]*)['"`]/gi;
+const JOB_HINT_RE = /poll|index|clone|digest|cron|sync|schedule|job/i;
+
+/**
+ * Route and schedule registrations with their line ranges (spec R6.3).
+ * Catches Fastify/Express style `app.get('/path', ...)`, `router.post(...)`,
+ * `app.get<...>('/path')`, `route({ method, url })`, cron expressions in
+ * `schedule('* * * * *')` / `cron.schedule(...)` / `CronJob(...)`, and
+ * `jobs.register('kind')` / `enqueue(ws, 'kind')` style background work.
+ */
+export function extractFactSites(content: string): FactSite[] {
+  const lineStarts = [0];
+  for (let i = 0; i < content.length; i++) if (content[i] === '\n') lineStarts.push(i + 1);
+  const lineAt = (index: number): number => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid]! <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
+  const lineText = (line: number): string =>
+    content.slice(lineStarts[line - 1]!, lineStarts[line] ?? content.length);
+
+  const out: FactSite[] = [];
+  const seen = new Set<string>();
+  const add = (kind: FactSite['kind'], value: string, index: number, openParen: number) => {
+    const line = lineAt(index);
+    if (LINE_COMMENT.test(lineText(line))) return;
+    const key = `${kind}\u0000${value}\u0000${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const close = openParen >= 0 ? matchingParen(content, openParen) : -1;
+    out.push({ kind, value, line, endLine: close >= 0 ? lineAt(close) : line });
+  };
+
+  for (const m of content.matchAll(VERB_RE)) {
+    add('endpoint', `${m[1]!.toUpperCase()} ${m[3]}`, m.index!, content.indexOf('(', m.index!));
   }
-  return [...out];
+  for (const m of content.matchAll(ROUTE_OBJ_RE)) {
+    add('endpoint', `${m[1]!.toUpperCase()} ${m[2]}`, m.index!, content.lastIndexOf('(', m.index!));
+  }
+  for (const m of content.matchAll(CRON_EXPR_RE)) {
+    add('cron', m[1]!.trim(), m.index!, content.indexOf('(', m.index!));
+  }
+  for (const m of content.matchAll(JOB_KIND_RE)) {
+    if (!JOB_HINT_RE.test(lineText(lineAt(m.index!)))) continue;
+    add('cron', `job:${m[1]}`, m.index!, content.indexOf('(', m.index!));
+  }
+  return out.sort((a, b) => a.line - b.line);
 }
 
 /**
- * Heuristic cron/scheduled-job detector. Catches cron expressions in
- * `schedule('* * * * *')`, `cron.schedule(...)`, `CronJob(...)`, and
- * `jobs.register('kind')` / `enqueue(ws, 'kind')` style background work.
+ * Index of the `)` closing the `(` at `open`, skipping string, template and
+ * comment contents; -1 when unbalanced. Linear: one pass, no backtracking.
  */
-export function extractCrons(content: string): string[] {
-  const out = new Set<string>();
-  const lines = content.split('\n');
-  const cronExprRe = /\b(?:cron|schedule|CronJob)\s*[.(]?\s*\(?\s*['"`]([^'"`]*(?:\*|\d+\s+\d+)[^'"`]*)['"`]/i;
-  const jobKindRe = /\b(?:register|enqueue)\s*\(\s*(?:[A-Za-z0-9_$.]+\s*,\s*)?['"`]([a-z][a-z0-9_]*)['"`]/i;
-  for (const raw of lines) {
-    const m = raw.match(cronExprRe);
-    if (m) out.add(m[1]!.trim());
-    const j = raw.match(jobKindRe);
-    if (j && /poll|index|clone|digest|cron|sync|schedule|job/i.test(raw)) out.add(`job:${j[1]}`);
+export function matchingParen(content: string, open: number): number {
+  let depth = 0;
+  let i = open;
+  while (i < content.length) {
+    const ch = content[i]!;
+    if (ch === '/' && content[i + 1] === '/') {
+      const nl = content.indexOf('\n', i);
+      if (nl < 0) return -1;
+      i = nl + 1;
+      continue;
+    }
+    if (ch === '/' && content[i + 1] === '*') {
+      const end = content.indexOf('*/', i + 2);
+      if (end < 0) return -1;
+      i = end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      i += 1;
+      while (i < content.length && content[i] !== ch) i += content[i] === '\\' ? 2 : 1;
+      i += 1;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+    i += 1;
   }
-  return [...out];
+  return -1;
+}
+
+/** "METHOD /path" of every route registration in a file (multi-line ones too). */
+export function extractEndpoints(content: string): string[] {
+  return [...new Set(extractFactSites(content).filter((s) => s.kind === 'endpoint').map((s) => s.value))];
+}
+
+/** Cron expressions and `job:<kind>` background work registered in a file. */
+export function extractCrons(content: string): string[] {
+  return [...new Set(extractFactSites(content).filter((s) => s.kind === 'cron').map((s) => s.value))];
 }

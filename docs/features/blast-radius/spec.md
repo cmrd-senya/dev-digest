@@ -1,6 +1,6 @@
 # Blast Radius: specification
 
-Status: implemented · Owner: TBD · Date: 2026-12-12 · Plan: [`plan.md`](./plan.md)
+Status: implemented, including v2 precision fixes (R6) · Owner: TBD · Date: 2026-12-12 · Plan: [`plan.md`](./plan.md)
 
 ## 1. Goal
 
@@ -56,21 +56,23 @@ BlastRadiusReport = BlastRadius & {
 - R1.2 Changed files come from the PR's persisted `pr_files` (refreshed whenever
   the PR detail is opened, by the web app or by devdigest-mcp). No files → an
   empty, non-degraded report with summary "No changed files.".
-- R1.3 Exactly one `container.repoIntel.getBlastRadius(repoId, changedFiles)` call
-  and one `getIndexState(repoId)` call (for `source_ref`). No LLM call, no parsing.
+- R1.3 Exactly one `container.repoIntel.getBlastRadius(repoId, changedFiles, patches)`
+  call (`patches`: path → `pr_files.patch`, R6.1) and one `getIndexState(repoId)`
+  call (for `source_ref`). No LLM call, no parsing of the repository.
 - R1.4 The route logs one line: repo, files, symbols, callers, degraded, reason.
 
 ### R2 Mapping (`modules/blast/helpers.ts`, pure, unit-tested)
 
 - R2.1 Group the facade's flat `callers` by `viaSymbol` → one `downstream` entry
-  per changed symbol that has at least one caller. Caller = `{ name: symbol, file, line }`.
+  per changed symbol that has at least one caller or at least one attributed
+  endpoint or cron (R6.5: a changed route handler has endpoints but no callers).
+  Caller = `{ name: symbol, file, line }`.
 - R2.2 A caller in a file where that symbol is declared is dropped (a symbol is
   not its own caller).
 - R2.3 Duplicate `file:line` rows inside a group collapse to one.
-- R2.4 Endpoints/crons per group = union of `factsByFile[callerFile]` over the
-  group's caller files. Without `factsByFile` (ripgrep fallback) per-symbol lists
-  stay empty and the flat `impactedEndpoints` is still reported in
-  `impacted_endpoints`.
+- R2.4 Endpoints/crons per group = `factsBySymbol[symbol]`, computed by the facade
+  (R6.4). Without `factsBySymbol` (ripgrep fallback) per-symbol lists stay empty
+  and the flat `impactedEndpoints` is still reported in `impacted_endpoints`.
 - R2.5 Groups are sorted by their highest caller `rank`, then caller count, then
   name; callers inside a group keep the facade's rank order.
 - R2.6 `stats` and `summary` are computed from the mapped data;
@@ -89,13 +91,59 @@ BlastRadiusReport = BlastRadius & {
 - R3.3 Fallback path reason reflects why: flag off → `flag_off`; index `failed` →
   `index_failed`; index reason `repo_too_large` → `repo_too_large`; else `no_data`.
 - R3.4 The persistent path also drops same-file references (R2.2 at the source).
-- R3.5 Endpoints and crons of a caller file = its own `file_facts` plus those of the
-  files importing it, up to `BFS_DEPTH` (2) hops of `file_edges` (a helper is called
-  by a service; the routes file importing that service declares the endpoints).
-  Test files are not walked and their facts are ignored: their `app.inject` URLs are
-  requests, not served endpoints. Callers in test files are still listed.
+- R3.5 Superseded by R6.4 (per-handler attribution). It attributed every endpoint
+  of a caller file and of every file importing it, so one import from `app.ts`
+  added `GET /health` to any change. Test files are still not walked, and callers
+  in test files are still listed.
 
-Limits (`MAX_CALLERS_PER_SYMBOL`, `BFS_DEPTH`) stay in
+### R6 Precision (v2)
+
+Found by comparing the map with a hand-built one for a real PR: 1 of 4 endpoints
+right, 13 of 20 "changed symbols" untouched, two callers missing.
+
+- R6.1 **Changed symbols come from the diff, not the whole file.** The facade takes
+  each changed file's unified `patch` (from `pr_files.patch`). A symbol of the index
+  is changed when a removed line lies in `[line, end_line]` or an added line is
+  inserted strictly inside that range. A file without a patch (binary, too large)
+  keeps whole-file behaviour.
+- R6.2 **Added symbols are listed.** The index is built from the base branch, so a
+  declaration the PR adds is not in it. Top-level declarations on added (`+`) lines
+  that the index does not have for that file are listed as changed symbols, with no
+  callers (nothing in the base branch can call them). Declarations added to test
+  files (fixtures, builders) are not listed.
+- R6.3 **Endpoints and crons have line ranges.** The indexer stores each route or
+  schedule registration as a site `{ kind, value, line, end_line }` in
+  `file_facts.sites`, where the range is the registration call up to its closing
+  parenthesis. Registrations spread over several lines (`app.post(` with the path
+  on the next line) are found.
+- R6.4 **Attribution follows calls, not files.** For each changed symbol, walk
+  references backwards up to `ENDPOINT_WALK_HOPS` (4) hops: a reference inside a
+  site's range attributes that endpoint or cron; any other reference continues the
+  walk from its enclosing symbol. A hop follows references in the same file or in a
+  file importing the current one (`file_edges`), whose `decl_file` is that file or
+  unresolved. References outside every handler (a service built at plugin setup, a
+  boot-time call in `app.ts`) do not attribute endpoints. Result: `factsBySymbol`.
+- R6.5 **A changed route handler attributes its own endpoint.** Diff lines inside a
+  site's range attribute that site to the changed symbol enclosing them, even when
+  nothing calls the symbol (route plugins are registered from a registry object).
+- R6.6 **Barrel re-exports resolve.** A reference left unresolved because it is
+  imported through an `index.*` file that re-exports the symbol resolves to the file
+  the barrel imports, if that file exports the name and the candidate is unique.
+- R6.7 **First-party `vendor/` is indexed.** A `vendor` directory under a `src`
+  directory (`server/src/vendor/shared`) is walked; other `vendor` directories stay
+  excluded. Exported top-level `const` values (Zod schemas) are symbols of kind
+  `const`.
+- R6.8 `INDEXER_VERSION` goes to 3, so existing indexes rebuild in full on the next
+  index job. Until then, a `file_facts` row without sites is treated as one site
+  covering the whole file (the v1 behaviour).
+- R6.9 **Containers are not changed symbols when only their members change.** A
+  touched symbol (a class) whose every change in the diff lies inside touched
+  symbols nested in its range (its methods) is dropped: the members stand for the
+  change, and the container's callers (`new Exec(...)`) do not run the changed
+  code. A change outside every member (a field, the class header, a method the PR
+  inserts) keeps the container.
+
+Limits (`MAX_CALLERS_PER_SYMBOL`, `BFS_DEPTH`, `ENDPOINT_WALK_HOPS`) stay in
 `repo-intel/constants.ts`; neither the blast module nor the UI hardcodes them.
 
 ### R4 UI (Overview tab)
@@ -135,9 +183,10 @@ Graph view, "Prior PRs touching these files" (`PrHistory`), an LLM text summary,
 transitive callers (callers are direct references; only endpoint/cron attribution
 walks the import graph).
 
-Known limitation: attribution is per file, so a composition root that imports a
-service (e.g. `app.ts`) contributes all of its endpoints (`GET /health`), even ones
-that do not call the changed code.
+Known limitations: only code coupling is traced. An endpoint that reads data the
+changed code writes (a trace stored by a background run, then served by
+`GET /runs/:id/trace`) is not found. The ripgrep fallback (index off or missing)
+keeps whole-file changed symbols and per-file endpoints.
 
 ## 5. Acceptance
 

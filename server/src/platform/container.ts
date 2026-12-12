@@ -126,7 +126,7 @@ export class Container {
     return (this._blast ??= createBlastService({
       store: new DrizzleBlastRepository(this.db),
       intel: {
-        getBlastRadius: (repoId, files) => this.repoIntel.getBlastRadius(repoId, files),
+        getBlastRadius: (repoId, files, patches) => this.repoIntel.getBlastRadius(repoId, files, patches),
         getIndexState: (repoId) => this.repoIntel.getIndexState(repoId),
       },
     }));

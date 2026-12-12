@@ -16,13 +16,16 @@ export class DrizzleBlastRepository implements BlastStore {
     if (!pr) return undefined;
 
     const files = await this.db
-      .select({ path: t.prFiles.path })
+      .select({ path: t.prFiles.path, patch: t.prFiles.patch })
       .from(t.prFiles)
       .where(eq(t.prFiles.prId, pr.id));
+    const patches: Record<string, string | null> = {};
+    for (const f of files) patches[f.path] = f.patch ?? null;
     return {
       repoId: pr.repoId,
       defaultBranch: pr.defaultBranch,
       changedFiles: [...new Set(files.map((f) => f.path))],
+      patches,
     };
   }
 }

@@ -18,3 +18,19 @@ Status: done · Spec: [`spec.md`](./spec.md)
 6. MCP: real `get_blast_radius` (`api-client` `getBlast`, output schema, tool,
    tests, README, spec table).
 7. Docs: code maps, READMEs, specs indexes; verify; LEARNINGS.
+
+## v2: precision (spec R6)
+
+1. Extractor: `extractFactSites` (multi-line routes and schedules with line ranges);
+   `extractEndpoints` / `extractCrons` derive from it. astgrep: exported plain
+   `const` → kind `const`. Walk: `vendor` under `src` is indexed.
+2. Schema: `file_facts.sites` jsonb; `pnpm db:generate`; `INDEXER_VERSION` 3.
+   Full and incremental pipelines write sites.
+3. Repository: barrel pass in `resolveReferences`; `getReferencesTo` for the walk.
+4. Facade: `diff.ts` (patch → touched old lines, added declarations);
+   `tryPersistentBlast` takes patches, scopes changed symbols to hunks, adds added
+   symbols, walks references to sites → `factsBySymbol`.
+5. Blast module: store returns patches; mapping uses `factsBySymbol` and keeps
+   groups with endpoints but no callers.
+6. Tests: extractor sites, diff parsing, facade walk, mapping, barrel resolution
+   (integration). Re-check PR 306 against the hand-built map.
