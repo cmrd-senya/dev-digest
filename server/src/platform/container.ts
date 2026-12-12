@@ -29,6 +29,10 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { readContainedFile } from './contained-read.js';
+import { resolveFeatureModel } from '../modules/settings/feature-models.js';
+import { createConventionsService, type ConventionsService } from '../modules/conventions/index.js';
+import { DrizzleConventionsRepository } from '../modules/conventions/repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -72,6 +76,7 @@ export class Container {
   // `container.agentsRepo` instead of reaching into another module's folder.
   private _agentsRepo?: AgentsRepository;
   private _reviewRepo?: ReviewRepository;
+  private _conventions?: ConventionsService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -100,6 +105,17 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  /** Conventions Extractor, built from narrow ports (onion rule 10). */
+  get conventions(): ConventionsService {
+    return (this._conventions ??= createConventionsService({
+      store: new DrizzleConventionsRepository(this.db),
+      samples: { getConventionSamples: (repoId, limit) => this.repoIntel.getConventionSamples(repoId, limit) },
+      readFile: readContainedFile,
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'conventions'),
+      llm: (provider) => this.llm(provider),
+    }));
   }
 
   get codeIndex(): CodeIndex {

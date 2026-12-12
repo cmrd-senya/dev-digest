@@ -2,10 +2,12 @@ import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
 import { eq, and } from 'drizzle-orm';
+import { TEST_QUALITY_SKILLS } from './seed-skills.js';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 
 /** Default provider/model for the built-in reviewer agents. */
@@ -218,6 +220,50 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
+  }
+
+  // ---- Test Quality Reviewer + its skills (docs/features/skills, R5) ----
+  // Idempotent by name. Links are created only when the agent is new, so a user's
+  // later unlink/reorder survives a re-seed.
+  const [tqExisting] = await db
+    .select()
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Test Quality Reviewer')));
+  const skillIds: string[] = [];
+  for (const sk of TEST_QUALITY_SKILLS) {
+    const [found] = await db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, sk.name)));
+    if (found) {
+      skillIds.push(found.id);
+      continue;
+    }
+    const [row] = await db
+      .insert(t.skills)
+      .values({ workspaceId, ...sk, source: 'manual', enabled: true, version: 1 })
+      .returning();
+    await db.insert(t.skillVersions).values({ skillId: row!.id, version: 1, body: row!.body });
+    skillIds.push(row!.id);
+  }
+  if (!tqExisting) {
+    const [agent] = await db
+      .insert(t.agents)
+      .values({
+        workspaceId,
+        name: 'Test Quality Reviewer',
+        description: 'Checks test quality: uncovered branches, missed edge cases, over-mocking, flaky tests.',
+        provider: DEFAULT_PROVIDER,
+        model: DEFAULT_MODEL,
+        systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+        enabled: true,
+        version: 1,
+        createdBy: userId,
+      })
+      .returning();
+    await db
+      .insert(t.agentSkills)
+      .values(skillIds.map((skillId, order) => ({ agentId: agent!.id, skillId, order })));
   }
 
   return { workspaceId, userId };

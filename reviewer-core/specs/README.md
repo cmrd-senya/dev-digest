@@ -8,6 +8,7 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Feature | Scope | Spec | Engine surface |
 |---|---|---|---|
 | Run cost badge | server + client (engine read-only) | [`docs/features/run-cost-badge/spec.md`](../../docs/features/run-cost-badge/spec.md) | relies on `reviewPullRequest` already returning `tokensIn` / `tokensOut` / `costUsd`; no engine change |
+| Skills | server + client + engine | [`docs/features/skills/spec.md`](../../docs/features/skills/spec.md) | `assemblePrompt` puts skills in the system message before `INJECTION_GUARD`; grounding/score/`wrapUntrusted` unchanged |
 
 No engine-only spec yet. Any spec here must state how it keeps the invariants in
 [`../docs/README.md`](../docs/README.md#invariants-do-not-break) (grounding gate,

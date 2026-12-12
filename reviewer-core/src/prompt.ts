@@ -33,13 +33,35 @@ export function wrapUntrusted(label: string, content: string): string {
   return `<untrusted source="${label}">\n${safe}\n</untrusted>`;
 }
 
+/** Heading of the skills block inside the system message. */
+export const SKILLS_HEADING = '# Skills (apply in this order)';
+
+/** The parts of a skill that reach the prompt. */
+export interface SkillText {
+  name: string;
+  description: string;
+  body: string;
+}
+
+/**
+ * Render one skill as it appears in the skills block: a `###` heading with the
+ * name, the directive description, then the Markdown body.
+ */
+export function renderSkill(skill: SkillText): string {
+  return `### ${skill.name.trim()}\n${skill.description.trim()}\n\n${skill.body.trim()}`;
+}
+
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
 
 export interface PromptParts {
   /** Agent's system prompt (trusted). */
   system: string;
-  /** Linked skill bodies (trusted-ish; community skills should be sanitized upstream). */
+  /**
+   * Rendered skills of the agent, in link order (trusted configuration the user
+   * accepted, imported skills included). Placed in the SYSTEM message after the
+   * agent prompt and before INJECTION_GUARD. Empty/undefined → omitted.
+   */
   skills?: string[];
   /** Relevant memory items (trusted, curated). */
   memory?: string[];
@@ -83,10 +105,18 @@ export interface AssembledPrompt {
  * appended to the system message.
  */
 export function assemblePrompt(parts: PromptParts): AssembledPrompt {
-  const system = `${parts.system}\n\n${INJECTION_GUARD}`;
-
   const skillsBlock =
-    parts.skills && parts.skills.length > 0 ? parts.skills.join('\n\n') : undefined;
+    parts.skills && parts.skills.length > 0
+      ? `${SKILLS_HEADING}\n\n${parts.skills.join('\n\n')}`
+      : undefined;
+  // Skills sit between the agent prompt and the guard, so the guard stays the
+  // last word of the system message. No skills → identical to the old prompt.
+  const systemMessage = skillsBlock
+    ? `${parts.system}\n\n${skillsBlock}\n\n${INJECTION_GUARD}`
+    : `${parts.system}\n\n${INJECTION_GUARD}`;
+  // The trace records the skills block as its own slot, so `system` there is
+  // the agent prompt + guard without it (no duplicate text in the drawer).
+  const system = `${parts.system}\n\n${INJECTION_GUARD}`;
   const memoryBlock =
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
@@ -106,7 +136,6 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   if (prDescription) {
     userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
   }
-  if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
   if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
     userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
@@ -122,7 +151,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   const user = userSections.join('\n\n');
 
   const messages: ChatMessage[] = [
-    { role: 'system', content: system },
+    { role: 'system', content: systemMessage },
     { role: 'user', content: user },
   ];
 
