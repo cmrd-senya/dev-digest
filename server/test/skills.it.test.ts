@@ -24,7 +24,7 @@ const DIFF = `diff --git a/src/sum.ts b/src/sum.ts
 
 const APPROVE: Review = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
 
-/** Skills (docs/features/skills/spec.md): CRUD, versions, counts, linking, prompt. */
+/** Skills (specs/skills/spec.md): CRUD, versions, counts, linking, prompt. */
 d('skills (Testcontainers pg)', () => {
   let pg: PgFixture;
   let workspaceId: string;

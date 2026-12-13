@@ -23,8 +23,8 @@ reviewed them. Written by the `engineering-insights` skill.
 ## Recurring Errors & Fixes
 
 ## Session Notes
-- 2026-11-30: Added per-package `docs/README.md` code maps and `specs/` indexes, the PR Findings Column spec in `docs/features/`, and `file:line` references in LEARNINGS (skill format updated).
-- 2026-12-02: PR Self Review phase 1: plan and spec in `docs/features/pr-self-review/`, and the deterministic scripts (collect, route, ground, stamp) with 92 `node --test` tests under `.claude/skills/pr-self-review/`.
+- 2026-11-30: Added per-package `docs/README.md` code maps and `specs/` indexes, the PR Findings Column spec in `specs/`, and `file:line` references in LEARNINGS (skill format updated).
+- 2026-12-02: PR Self Review phase 1: plan and spec in `specs/pr-self-review/`, and the deterministic scripts (collect, route, ground, stamp) with 92 `node --test` tests under `.claude/skills/pr-self-review/`.
 - 2026-12-02: PR Self Review phase 2: `SKILL.md`, brief templates, `run.mjs`/`preflight.mjs`; first real run on `fix/client-p0` (8 reviewers, PASS, 1 major in the skill itself, fixed), 106 tests.
 
 ## Open Questions

@@ -28,7 +28,7 @@ export const memory = pgTable(
   (t) => ({ wsIdx: index('memory_ws_idx').on(t.workspaceId) }),
 );
 
-// Conventions Extractor (docs/features/conventions-extractor/spec.md).
+// Conventions Extractor (specs/conventions-extractor/spec.md).
 // `accepted` is kept in sync with `status === 'accepted'`.
 export const conventions = pgTable(
   'conventions',

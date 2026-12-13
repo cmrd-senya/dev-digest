@@ -19,7 +19,7 @@ interface BlastRadiusProps {
   headSha: string;
 }
 
-/** Blast radius block on the PR Overview tab (docs/features/blast-radius/spec.md R4). */
+/** Blast radius block on the PR Overview tab (specs/blast-radius/spec.md R4). */
 export function BlastRadius({ prId, repoId, repoFullName, headSha }: BlastRadiusProps) {
   const t = useTranslations("blast");
   const { data, isLoading, isError, refetch } = usePrBlast(prId);

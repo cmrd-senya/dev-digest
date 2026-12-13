@@ -36,11 +36,11 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Session Notes
 
-- 2026-11-29: Run Cost Badge: persisted `costUsd` from `runReview` into `agent_runs.cost_usd` (migration 0010) and returned it on `/pulls/:id/runs`, `/pulls/:id/reviews`, `/runs/:id/trace` and `/repos/:id/pulls`. Spec: `docs/features/run-cost-badge/`.
+- 2026-11-29: Run Cost Badge: persisted `costUsd` from `runReview` into `agent_runs.cost_usd` (migration 0010) and returned it on `/pulls/:id/runs`, `/pulls/:id/reviews`, `/runs/:id/trace` and `/repos/:id/pulls`. Spec: `specs/run-cost-badge/`.
 - 2026-11-29: Fixed reviews hanging on portrait-pics PR #4920: rewrote the `sanitizeLine` regex so it can't backtrack exponentially, skipped lines over 2,000 chars in the reference scan, made `references()` pre-filter files with rg, added a 20s budget to each enrichment step, and gave reaped runs an error message.
-- 2026-11-30: PR Findings Column: `GET /repos/:id/pulls` returns `findings` (severity counts summed over the latest review of each agent + a 20-item preview) via one extra `IN` query; `latestReviewIdsByPr` / `summarizeFindings` in `modules/pulls/findings.ts`. Spec: `docs/features/pr-findings-column/`.
-- 2026-12-06: Skills: `modules/skills` (CRUD, versioned body, `.md`/`.zip` import preview via fflate + yaml), `skill_count` on agents, workspace check on link, run-executor sends enabled linked skills and stores `skills_tokens`; seed adds Test Quality Reviewer + 3 skills. Spec: `docs/features/skills/`.
-- 2026-12-06: Conventions Extractor (`modules/conventions`, migration 0011: one LLM call over code-picked files, whole-line grounding gate, per-repo locked re-scan) and Skill versions (`GET /skills/:id/versions`, `POST …/:version/restore`, `version_note`, migration 0012). Specs: `docs/features/conventions-extractor/`, `docs/features/skill-versions/`.
-- 2026-12-12: Blast Radius: `modules/blast` (`GET /pulls/:id/blast`, Zod response schema `BlastRadiusReport`, pure mapping in `helpers.ts`), repo-intel facade fixes, Overview tab block, real `get_blast_radius` MCP tool. Spec: `docs/features/blast-radius/`.
+- 2026-11-30: PR Findings Column: `GET /repos/:id/pulls` returns `findings` (severity counts summed over the latest review of each agent + a 20-item preview) via one extra `IN` query; `latestReviewIdsByPr` / `summarizeFindings` in `modules/pulls/findings.ts`. Spec: `specs/pr-findings-column/`.
+- 2026-12-06: Skills: `modules/skills` (CRUD, versioned body, `.md`/`.zip` import preview via fflate + yaml), `skill_count` on agents, workspace check on link, run-executor sends enabled linked skills and stores `skills_tokens`; seed adds Test Quality Reviewer + 3 skills. Spec: `specs/skills/`.
+- 2026-12-06: Conventions Extractor (`modules/conventions`, migration 0011: one LLM call over code-picked files, whole-line grounding gate, per-repo locked re-scan) and Skill versions (`GET /skills/:id/versions`, `POST …/:version/restore`, `version_note`, migration 0012). Specs: `specs/conventions-extractor/`, `specs/skill-versions/`.
+- 2026-12-12: Blast Radius: `modules/blast` (`GET /pulls/:id/blast`, Zod response schema `BlastRadiusReport`, pure mapping in `helpers.ts`), repo-intel facade fixes, Overview tab block, real `get_blast_radius` MCP tool. Spec: `specs/blast-radius/`.
 
 ## Open Questions

@@ -1,4 +1,4 @@
-/* hooks/blast.ts — Blast Radius of a PR (docs/features/blast-radius/spec.md).
+/* hooks/blast.ts — Blast Radius of a PR (specs/blast-radius/spec.md).
      GET /pulls/:id/blast → BlastRadiusReport (read from the repo-intel index;
      no model call, so it is cheap to refetch after a resync). */
 "use client";

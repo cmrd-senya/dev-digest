@@ -1,4 +1,4 @@
-/* Conventions — /repos/:repoId/conventions (docs/features/conventions-extractor/spec.md).
+/* Conventions — /repos/:repoId/conventions (specs/conventions-extractor/spec.md).
    Thin page: shell + repo guard; the feature lives in ConventionsWorkspace. */
 "use client";
 

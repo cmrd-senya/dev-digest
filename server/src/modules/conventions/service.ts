@@ -84,7 +84,7 @@ export interface ExtractStats {
 }
 
 /**
- * Conventions Extractor (docs/features/conventions-extractor/spec.md).
+ * Conventions Extractor (specs/conventions-extractor/spec.md).
  * Files are chosen by code (repo-intel rank + configs), the model is called
  * once, and every candidate passes a code-only grounding gate before it is stored.
  */

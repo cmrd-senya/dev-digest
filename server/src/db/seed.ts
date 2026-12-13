@@ -222,7 +222,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!existing) await db.insert(t.agents).values(a);
   }
 
-  // ---- Test Quality Reviewer + its skills (docs/features/skills, R5) ----
+  // ---- Test Quality Reviewer + its skills (specs/skills, R5) ----
   // Idempotent by name. Links are created only when the agent is new, so a user's
   // later unlink/reorder survives a re-seed.
   const [tqExisting] = await db

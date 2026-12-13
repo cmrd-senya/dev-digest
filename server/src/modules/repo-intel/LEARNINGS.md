@@ -32,7 +32,7 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Session Notes
 
-- 2026-12-12: Blast Radius facade fixes: per-symbol `MAX_CALLERS_PER_SYMBOL` cap (was a cap on the whole list), same-file references dropped via `declFile`, `index_partial` / `flag_off` / `index_failed` / `repo_too_large` reasons, importer walk for endpoints. Spec: `docs/features/blast-radius/`.
+- 2026-12-12: Blast Radius facade fixes: per-symbol `MAX_CALLERS_PER_SYMBOL` cap (was a cap on the whole list), same-file references dropped via `declFile`, `index_partial` / `flag_off` / `index_failed` / `repo_too_large` reasons, importer walk for endpoints. Spec: `specs/blast-radius/`.
 - 2026-12-12: Blast radius v2 (spec R6): hunk-scoped and added symbols, `file_facts.sites` with multi-line routes, reference walk into handlers, barrel resolution, `src/**/vendor` and exported consts indexed, indexer v3. PR 306 went from 20 symbols / 10 endpoints (1 right) to 16 / 2 (both right).
 
 ## Open Questions

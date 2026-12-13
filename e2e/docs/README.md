@@ -7,7 +7,7 @@ pitfalls in [`../LEARNINGS.md`](../LEARNINGS.md).
 In this package `specs/` already means **flows**: `specs/NN-name.flow.json`, one
 browser journey each. Feature specs (what a feature should do) live with the
 package that implements it (`client/specs/`, `server/specs/`) or in
-`docs/features/` at the repo root; a flow here is the executable check of one.
+`specs/` at the repo root; a flow here is the executable check of one.
 
 ## Map
 

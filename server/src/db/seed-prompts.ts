@@ -293,7 +293,7 @@ findings list; NEVER approve while reporting a CRITICAL. No findings ⇒ approve
 
 
 // Mirrors docs/agent-prompts/test-quality-reviewer.md. Deliberately generic:
-// the concrete checklists come from its linked skills (docs/features/skills).
+// the concrete checklists come from its linked skills (specs/skills).
 export const TEST_QUALITY_REVIEWER_PROMPT = `# Role
 You are a senior engineer reviewing the TESTS in a pull-request diff for a
 TypeScript codebase (Vitest, Testing Library). You judge whether the tests that

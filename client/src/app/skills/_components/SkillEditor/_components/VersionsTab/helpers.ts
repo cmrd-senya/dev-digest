@@ -8,7 +8,7 @@ export interface DiffLine {
 
 /**
  * Line diff of `before` → `after` from a longest-common-subsequence table
- * (docs/features/skill-versions/spec.md D2). Bodies are capped at 20 000 chars,
+ * (specs/skill-versions/spec.md D2). Bodies are capped at 20 000 chars,
  * so the O(n·m) table stays small.
  */
 export function lineDiff(before: string, after: string): DiffLine[] {

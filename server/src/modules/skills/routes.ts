@@ -13,7 +13,7 @@ const PG_INT_MAX = 2_147_483_647;
 const VersionParams = IdParams.extend({ version: z.coerce.number().int().min(1).max(PG_INT_MAX) });
 
 /**
- * Skills module (docs/features/skills/spec.md).
+ * Skills module (specs/skills/spec.md).
  *   GET    /skills                  → list with linked-agent counts
  *   GET    /skills/:id              → one skill
  *   POST   /skills                  → create (manual or confirmed import)

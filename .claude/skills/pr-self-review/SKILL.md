@@ -10,7 +10,7 @@ the PR exists. Scripts do every deterministic step: collecting the diff, routing
 to reviewers, checking findings against the code, the verdict and the stamp. You do two
 things: spawn the reviewer and verifier subagents, and report the result.
 
-Spec: `docs/features/pr-self-review/spec.md`. Routing: [routing.json](routing.json).
+Spec: `specs/pr-self-review/spec.md`. Routing: [routing.json](routing.json).
 
 `S` below is `.claude/skills/pr-self-review/scripts`. Run every command from the repo root.
 

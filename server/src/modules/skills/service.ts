@@ -46,7 +46,7 @@ export class SkillsService {
     return row ? this.withCount(row) : undefined;
   }
 
-  /** Body history, newest first (docs/features/skill-versions/spec.md R1). */
+  /** Body history, newest first (specs/skill-versions/spec.md R1). */
   async versions(workspaceId: string, id: string): Promise<SkillVersion[]> {
     const rows = await this.repo.listVersions(workspaceId, id);
     if (!rows) throw new NotFoundError('Skill not found');

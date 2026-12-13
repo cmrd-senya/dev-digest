@@ -1,4 +1,4 @@
-/** Conventions Extractor limits (docs/features/conventions-extractor/spec.md). */
+/** Conventions Extractor limits (specs/conventions-extractor/spec.md). */
 
 /** Top-ranked source files sent to the model (spec R2.1). */
 export const SAMPLE_FILES = 12;

@@ -10,7 +10,7 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
 - [`test-quality-reviewer.md`](./test-quality-reviewer.md) (generic on purpose: its checklists are
-  linked skills, see [`docs/features/skills`](../features/skills/spec.md))
+  linked skills, see [`specs/skills`](../features/skills/spec.md))
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the

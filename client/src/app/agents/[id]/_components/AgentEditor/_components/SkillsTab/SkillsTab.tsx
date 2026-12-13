@@ -1,5 +1,5 @@
 /* SkillsTab — attach workspace skills to the agent and order them. Checkbox =
-   linked (docs/features/skills/spec.md D1); drag a linked row, or focus its
+   linked (specs/skills/spec.md D1); drag a linked row, or focus its
    handle and press ↑/↓, to change the prompt order. Every change saves at once. */
 "use client";
 

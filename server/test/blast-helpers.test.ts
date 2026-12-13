@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { BlastRadiusReport } from '@devdigest/shared';
 import { emptyBlastReport, mapBlastResult, summarize, type BlastFacadeResult } from '../src/modules/blast/helpers.js';
 
-/** Blast Radius mapping, spec R2 (docs/features/blast-radius/spec.md). */
+/** Blast Radius mapping, spec R2 (specs/blast-radius/spec.md). */
 
 const caller = (viaSymbol: string, file: string, line: number, rank = 0.5, symbol = 'fn') => ({
   viaSymbol,

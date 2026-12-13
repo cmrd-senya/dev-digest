@@ -1,6 +1,6 @@
 /** Skill editor tabs, in display order. Context / Evals / Stats from the design
-    belong to later features (docs/features/skills/spec.md). Versions:
-    docs/features/skill-versions/spec.md. */
+    belong to later features (specs/skills/spec.md). Versions:
+    specs/skill-versions/spec.md. */
 export const EDITOR_TABS = ["config", "preview", "versions"] as const;
 export type EditorTabKey = (typeof EDITOR_TABS)[number];
 

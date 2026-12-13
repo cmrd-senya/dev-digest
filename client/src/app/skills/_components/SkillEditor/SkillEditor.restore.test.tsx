@@ -8,7 +8,7 @@ import { ToastProvider } from "@/lib/toast";
 import { SkillEditor } from "./SkillEditor";
 
 /* Restore with the real hooks and a real QueryClient; only `fetch` is faked.
-   Guards docs/features/skill-versions/spec.md R2.4: the draft reset must run
+   Guards specs/skill-versions/spec.md R2.4: the draft reset must run
    even when the user leaves the Versions tab before the restore returns.
    TanStack skips per-call mutate callbacks of an unmounted caller, so if the
    mutation lived in VersionsTab this test would fail. */

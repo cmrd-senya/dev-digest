@@ -1,7 +1,7 @@
 /**
- * Skills seeded for the Test Quality Reviewer (docs/features/skills/spec.md R5).
+ * Skills seeded for the Test Quality Reviewer (specs/skills/spec.md R5).
  * The fourth skill, `flaky-tests`, is NOT seeded: it ships as
- * `docs/features/skills/examples/flaky-tests.md` to be brought in through Import.
+ * `specs/skills/examples/flaky-tests.md` to be brought in through Import.
  * Editing a body here only affects freshly seeded workspaces.
  */
 

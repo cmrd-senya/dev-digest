@@ -55,7 +55,7 @@ describe('routing table against real repo paths', () => {
     'server/tsconfig.json': [PI, 'typescript-expert'],
     'e2e/run.ts': [PI],
     '.github/workflows/server-unit.yml': [PI],
-    'docs/features/pr-self-review/spec.md': [],
+    'specs/pr-self-review/spec.md': [],
     'client/LEARNINGS.md': [],
   };
   const { by } = reviewersFor(Object.keys(expected));

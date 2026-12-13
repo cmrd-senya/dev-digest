@@ -1,5 +1,5 @@
 /* hooks/conventions.ts — React Query hooks for the Conventions page
-   (docs/features/conventions-extractor/spec.md). */
+   (specs/conventions-extractor/spec.md). */
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

@@ -9,7 +9,7 @@ import type {
 /**
  * Pure mapping from the repo-intel facade's `BlastResult` (flat caller list)
  * to the `BlastRadiusReport` contract (callers grouped under their changed
- * symbol). Spec R2 (docs/features/blast-radius/spec.md). No I/O, no model.
+ * symbol). Spec R2 (specs/blast-radius/spec.md). No I/O, no model.
  */
 
 /** The facade output this module reads (structural port of repo-intel's `BlastResult`). */

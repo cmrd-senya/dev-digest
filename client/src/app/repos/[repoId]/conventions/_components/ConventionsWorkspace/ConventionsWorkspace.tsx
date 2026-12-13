@@ -1,5 +1,5 @@
 /* ConventionsWorkspace — /repos/:repoId/conventions
-   (docs/features/conventions-extractor/spec.md). Runs an extraction, lists the
+   (specs/conventions-extractor/spec.md). Runs an extraction, lists the
    grounded candidates for accept / reject / edit, and opens the Create skill modal
    with the accepted ones. */
 "use client";

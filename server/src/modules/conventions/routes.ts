@@ -5,7 +5,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 
 /**
- * Conventions module (docs/features/conventions-extractor/spec.md).
+ * Conventions module (specs/conventions-extractor/spec.md).
  *   GET   /repos/:id/conventions          → candidates + last scan
  *   POST  /repos/:id/conventions/extract  → one extraction run (one LLM call)
  *   PATCH /conventions/:id                → edit rule / accept / reject
