@@ -1,11 +1,13 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { SectionLabel, Button } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
+import { s } from "./styles";
 
 interface DiffTabProps {
   prId: string | null;
@@ -13,9 +15,14 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** `?file=` from a Review focus link: open and scroll to this file (AC-72). */
+  focusFile?: string | null;
+  /** `?line=`: scroll to and highlight this new-side line (AC-73). */
+  focusLine?: number | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, focusFile, focusLine }: DiffTabProps) {
+  const t = useTranslations("brief");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   // Comments start hidden so the diff is clean by default — toggle to reveal.
@@ -59,7 +66,16 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
       >
         Files changed · {filesCount} files
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} />
+      {focusFile && !files.some((f) => f.path === focusFile) && (
+        <div role="note" aria-label={t("fileNotInDiff")} style={s.notInDiff}>
+          {t("fileNotInDiff")}
+        </div>
+      )}
+      <DiffViewer
+        files={files}
+        commenting={commenting}
+        focus={focusFile ? { file: focusFile, line: focusLine ?? null } : null}
+      />
     </section>
   );
 }

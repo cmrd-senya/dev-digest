@@ -67,6 +67,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     blast["blast<br/>/pulls/:id/blast"]
+    brief["brief<br/>/pulls/:id/brief (GET cached · POST generate)"]
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]

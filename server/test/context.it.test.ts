@@ -11,6 +11,7 @@ import { seed } from '../src/db/seed.js';
 import * as t from '../src/db/schema.js';
 import { MockEmbedder, MockGitClient, MockLLMProvider } from '../src/adapters/mocks.js';
 import type { Review } from '@devdigest/shared';
+import { DrizzleContextRepository } from '../src/modules/context/repository.js';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -241,6 +242,54 @@ d('project context (Testcontainers pg)', () => {
     expect(
       (await app.inject({ method: 'GET', url: `/agents/${otherAgent!.id}/context?repo_id=${repoId}` })).statusCode,
     ).toBe(404);
+    await app.close();
+  });
+
+  it('repoDocPaths: any agent + enabled skills only, workspace-scoped (PR Brief, AC-19)', async () => {
+    const db = pg.handle.db;
+    const [ag] = await db
+      .insert(t.agents)
+      .values({ workspaceId, name: 'Brief Docs Agent', provider: 'openai', model: 'm', systemPrompt: 's' })
+      .returning();
+    const [on] = await db
+      .insert(t.skills)
+      .values({ workspaceId, name: 'brief-on', description: 'd', type: 'rubric', source: 'manual', body: 'b' })
+      .returning();
+    const [off] = await db
+      .insert(t.skills)
+      .values({ workspaceId, name: 'brief-off', description: 'd', type: 'rubric', source: 'manual', body: 'b', enabled: false })
+      .returning();
+    const [foreignWs] = await db.insert(t.workspaces).values({ name: 'Brief Foreign' }).returning();
+    const [foreign] = await db
+      .insert(t.agents)
+      .values({ workspaceId: foreignWs!.id, name: 'Foreign', provider: 'openai', model: 'm', systemPrompt: 's' })
+      .returning();
+    const [own] = await db
+      .insert(t.repos)
+      .values({ workspaceId, owner: 'acme', name: 'brief-docs', fullName: 'acme/brief-docs', clonePath: clone })
+      .returning();
+    const docsRepoId = own!.id;
+    const repo = new DrizzleContextRepository(db);
+    await repo.replaceAgentDocs(ag!.id, docsRepoId, ['shared.md', 'agent-only.md']);
+    await repo.replaceSkillDocs(on!.id, docsRepoId, ['shared.md', 'skill-only.md']);
+    await repo.replaceSkillDocs(off!.id, docsRepoId, ['disabled-only.md']);
+    await repo.replaceAgentDocs(foreign!.id, docsRepoId, ['foreign.md']);
+
+    const paths = await repo.repoDocPaths(workspaceId, docsRepoId);
+    expect([...new Set(paths)].sort()).toEqual(['agent-only.md', 'shared.md', 'skill-only.md']);
+
+    const app = await appWith();
+    const service = app.container.context;
+    await writeFile(join(clone, 'shared.md'), '# Shared');
+    const built = await service.buildRepoDocs(workspaceId, docsRepoId);
+    expect(built.cloned).toBe(true);
+    expect(built.docs.map((x) => x.path)).toEqual(['shared.md']);
+
+    await repo.replaceAgentDocs(ag!.id, docsRepoId, []);
+    await repo.replaceSkillDocs(on!.id, docsRepoId, []);
+    await repo.replaceSkillDocs(off!.id, docsRepoId, []);
+    await repo.replaceAgentDocs(foreign!.id, docsRepoId, []);
+    await rm(join(clone, 'shared.md'));
     await app.close();
   });
 

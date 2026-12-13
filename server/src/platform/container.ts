@@ -38,6 +38,8 @@ import { DrizzleBlastRepository } from '../modules/blast/repository.js';
 import { createContextService, type ContextService } from '../modules/context/index.js';
 import { DrizzleContextRepository } from '../modules/context/repository.js';
 import { listDocFiles } from '../modules/context/walk.js';
+import { createBriefService, type BriefService } from '../modules/brief/index.js';
+import { DrizzleBriefRepository } from '../modules/brief/repository.js';
 import { EXCLUDED_DIRS } from '../modules/repo-intel/constants.js';
 
 /**
@@ -85,6 +87,7 @@ export class Container {
   private _conventions?: ConventionsService;
   private _blast?: BlastService;
   private _context?: ContextService;
+  private _brief?: BriefService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -148,6 +151,25 @@ export class Container {
       listFiles: listDocFiles,
       excludedDirs: EXCLUDED_DIRS,
       tokenizer: { count: (text) => this.tokenizer.count(text) },
+    }));
+  }
+
+  /** PR Brief (specs/pr-brief): facts from other modules via the container, one model call. */
+  get brief(): BriefService {
+    return (this._brief ??= createBriefService({
+      store: new DrizzleBriefRepository(this.db),
+      reviews: {
+        prFiles: (prId) => this.reviewRepo.getPrFiles(prId),
+        intent: (prId) => this.reviewRepo.getIntent(prId),
+        reviewsForPull: (prId) => this.reviewRepo.reviewsForPull(prId),
+      },
+      blast: { forPull: (ws, id) => this.blast.forPull(ws, id) },
+      docs: { buildRepoDocs: (ws, repoId) => this.context.buildRepoDocs(ws, repoId) },
+      // The timeout is applied in the service.
+      issue: async (repo, n) => (await this.github()).getIssue(repo, n),
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'risk_brief'),
+      llm: (provider) => this.llm(provider),
     }));
   }
 

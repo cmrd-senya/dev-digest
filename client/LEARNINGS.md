@@ -20,6 +20,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-12: Do not wait for a repo resync only by watching `index-state.updatedAt` change: several resync outcomes never write a new row (no clone, failed enqueue that still returns 202, `REPO_INTEL_ENABLED=false`), so the button spun forever. Stop after a deadline and refetch anyway, and hide the button for reasons a resync cannot fix. (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadius/ResyncButton.tsx:19`, `ResyncButton`)
 - 2026-12-13: Do not give an inline notice `role="status"` in a component rendered inside `ToastProvider`: the toast region is already a `role="status"` live region, so `getByRole("status")` finds two elements and the test fails. Use `role="note"` with an `aria-label`. (`src/lib/toast.tsx:90`; `src/app/repos/[repoId]/context/_components/ContextWorkspace/ContextWorkspace.tsx`, missing notice)
 - 2026-12-13: The run trace drawer's "Prompt assembly" section starts collapsed (`defaultOpen={false}`), so a test must click "Prompt assembly" before querying a prompt block label, or it reports "Unable to find an element". (`src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx:85`; `RunTraceDrawer.test.tsx:88`)
+- 2026-12-13: Do not test a mutation hook that does `setQueryData` + `invalidateQueries` in `onSuccess` against a fetch stub whose GET still returns the old data: the refetch overwrites the POST result and the test sees the old state. Make the GET stateful, or hold every GET after the first open (`deferred().promise`) to prove the UI renders from the POST response. (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBrief/PrBrief.test.tsx:111`, `firstGetThenHang`)
 
 ## Codebase Patterns
 
@@ -32,6 +33,8 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-12-02: When removing a legacy component `index.ts`, check for default imports before switching importers to the source file: 20 of these barrels re-export `X as default`, and some callers rely on it (`import RunTraceDrawer from "./_components/RunTraceDrawer"`). Pointing such an import at `RunTraceDrawer.tsx` breaks unless that file also has a default export, so change it to a named import. (`src/app/repos/[repoId]/pulls/[number]/page.tsx:17`, `RunTraceDrawer`)
 - 2026-12-13: The UI kit `Checkbox` had no `disabled` prop until Project Context added one (needed to lock controls while a save is in flight); pass `disabled` instead of wrapping it, and the inner `role="checkbox"` button is really disabled. (`src/vendor/ui/kit/Checkbox.tsx:14`, `Checkbox`)
+- 2026-12-13: A mutation that shows its own inline error passes `meta: { inlineError: true }`; the global `MutationCache.onError` then skips the toast. Use it instead of a second error surface. (`src/lib/providers.tsx:44`, `makeQueryClient`)
+- 2026-12-13: Diff line rows use the `backgroundColor` longhand (not `background`) so the focused-line highlight can override it without React's shorthand/longhand rerender warning. (`src/components/diff-viewer/styles.ts:83`, `lineRowFor`)
 
 ## Tool & Library Notes
 
@@ -58,5 +61,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-06: Conventions page `/repos/:repoId/conventions` (cards with accept/reject/edit, Create skill modal → `type: convention`, `source: extracted`) and the skill editor's Versions tab (history, line diff vs current, restore, change note in Config). Specs: `specs/conventions-extractor/`, `specs/skill-versions/`.
 - 2026-12-12: Blast Radius block on the PR Overview tab (`OverviewTab/_components/BlastRadius/`, `lib/hooks/blast.ts`, `messages/en/blast.json`): summary, collapsible symbols with GitHub caller links, endpoint and cron chips, degraded badge + Resync. Spec: `specs/blast-radius/`.
 - 2026-12-13: Project Context: `/repos/:repoId/context` page (tree + read-only preview), agent and skill Context tabs on the shared `ContextAttachList`, trace drawer `specs_tokens` + "Specs missing"; reorder helpers moved to `src/lib/reorder.ts`; shared test fetch stub in `src/test/context-fixtures.tsx`. Spec: `specs/project-context/`.
+- 2026-12-13: PR Brief on the Overview tab (`OverviewTab/_components/PrBrief/`, `lib/hooks/brief.ts`, `messages/en/brief.json`): banner (verdict headline, stale, cost, dropped), Intent + Risk areas next to Blast radius, Review focus links; Files changed opens and scrolls to `?file=&line=` (`[number]/helpers.ts`, `FileCard` focus). Spec: `specs/pr-brief/`.
 
 ## Open Questions

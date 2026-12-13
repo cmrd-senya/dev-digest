@@ -19,6 +19,7 @@ class FakeStore implements ContextStore {
   inherited: InheritedDoc[] = [];
   usage: { path: string; agentId: string; agentName: string }[] = [];
   attachments: { path: string; ownerKind: 'agent' | 'skill'; ownerId: string; ownerName: string }[] = [];
+  docPaths: string[] = [];
 
   async findRepo(ws: string, id: string) {
     return ws === WS && id === REPO ? { clonePath: this.clonePath } : undefined;
@@ -47,6 +48,9 @@ class FakeStore implements ContextStore {
   }
   async repoAttachments() {
     return this.attachments;
+  }
+  async repoDocPaths() {
+    return this.docPaths;
   }
 }
 
@@ -221,6 +225,40 @@ describe('ContextService', () => {
         category: 'docs',
       });
       await expect(service.readDoc(WS, REPO, 'docs/none.md')).rejects.toMatchObject({ statusCode: 404 });
+    });
+  });
+
+  describe('buildRepoDocs (PR Brief, AC-19)', () => {
+    it('no clone → cloned: false, nothing read', async () => {
+      store.clonePath = null;
+      store.docPaths = ['README.md'];
+      expect(await service.buildRepoDocs(WS, REPO)).toEqual({ cloned: false, docs: [] });
+    });
+
+    it('de-duplicates and sorts paths by code point', async () => {
+      await write('b.md', 'B');
+      await write('a.md', 'A');
+      await write('Z.md', 'Z');
+      store.docPaths = ['b.md', 'a.md', 'b.md', 'Z.md'];
+      const r = await service.buildRepoDocs(WS, REPO);
+      expect(r.cloned).toBe(true);
+      expect(r.docs).toEqual([
+        { path: 'Z.md', content: 'Z' },
+        { path: 'a.md', content: 'A' },
+        { path: 'b.md', content: 'B' },
+      ]);
+    });
+
+    it('skips unreadable files and paths outside the clone', async () => {
+      await write('ok.md', 'ok');
+      await writeFile(join(outside, 'secret.md'), 'secret');
+      await symlink(join(outside, 'secret.md'), join(clone, 'link.md'));
+      store.docPaths = ['gone.md', 'link.md', 'ok.md'];
+      expect((await service.buildRepoDocs(WS, REPO)).docs).toEqual([{ path: 'ok.md', content: 'ok' }]);
+    });
+
+    it('404s an unknown repo', async () => {
+      await expect(service.buildRepoDocs(WS, 'other')).rejects.toMatchObject({ statusCode: 404 });
     });
   });
 });

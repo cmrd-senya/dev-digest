@@ -140,4 +140,25 @@ export class DrizzleContextRepository implements ContextStore {
       ...skillRows.map((r) => ({ ...r, ownerKind: 'skill' as const })),
     ];
   }
+
+  /** PR Brief docs (AC-19): any agent's attachments plus enabled skills' attachments, workspace-scoped. */
+  async repoDocPaths(workspaceId: string, repoId: string): Promise<string[]> {
+    const agentRows = await this.db
+      .select({ path: t.agentContextDocs.path })
+      .from(t.agentContextDocs)
+      .innerJoin(t.agents, eq(t.agents.id, t.agentContextDocs.agentId))
+      .where(and(eq(t.agentContextDocs.repoId, repoId), eq(t.agents.workspaceId, workspaceId)));
+    const skillRows = await this.db
+      .select({ path: t.skillContextDocs.path })
+      .from(t.skillContextDocs)
+      .innerJoin(t.skills, eq(t.skills.id, t.skillContextDocs.skillId))
+      .where(
+        and(
+          eq(t.skillContextDocs.repoId, repoId),
+          eq(t.skills.enabled, true),
+          eq(t.skills.workspaceId, workspaceId),
+        ),
+      );
+    return [...agentRows, ...skillRows].map((r) => r.path);
+  }
 }

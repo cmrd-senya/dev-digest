@@ -18,6 +18,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Conventions Extractor | `src/modules/conventions/` (`helpers.ts` = pure grounding gate + re-scan dedupe, `prompt.ts` = the one structured call; `service.ts` declares its ports, `repository.ts` = `DrizzleConventionsRepository`); wired in `platform/container.ts` as `container.conventions` via the `index.ts` factory; samples from `container.repoIntel.getConventionSamples` |
 | Blast Radius | `src/modules/blast/` (`helpers.ts` = pure facade→contract mapping, `service.ts` declares its ports, `repository.ts` = PR + `pr_files` read); wired as `container.blast`; data from `container.repoIntel.getBlastRadius` |
 | Project Context | `src/modules/context/` (`helpers.ts` = pure category / dedupe / truncation / budget, `walk.ts` = Markdown walk of a clone, `service.ts` declares its ports + `buildRunSpecs`, `repository.ts` = `agent_context_docs` / `skill_context_docs`); wired as `container.context` (gets `EXCLUDED_DIRS` from repo-intel through the container). A list over 2,000 docs flags attachments beyond the cap as missing |
+| PR Brief | `src/modules/brief/` (`helpers.ts` = pure sections / 8 000-token budget / hunk ranges / grounding, `prompt.ts` = system text + message assembly, `constants.ts` = quotas and limits, `service.ts` declares its ports, `repository.ts` = `pr_brief` + PR read); wired as `container.brief` from `reviewRepo`, `blast`, `context.buildRepoDocs`, `github().getIssue`, `tokenizer` and `resolveFeatureModel('risk_brief')`. Docs for the brief come from `ContextService.buildRepoDocs` (any agent's + enabled skills' attachments of the repo) |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |
@@ -61,6 +62,21 @@ with `readContainedFile` (unreadable → `specs_missing`) → `path:` line + con
 truncated to 20,000 tokens → 50,000-token block budget (skips logged) → passed as
 `specs` to `reviewPullRequest`, which wraps each under `## Project context`. The trace
 stores `specs_read`, `specs_missing` and `prompt_assembly.specs_tokens`.
+
+**PR Brief.** `GET /pulls/:id/brief` reads `pr_brief.json`, validates it with
+`PrBriefRecord` (invalid → `brief: null` + a warning) and compares `head_sha` for
+`stale`. `POST` (rate limit 5/min) → `BriefService.generate`: 404 → 409 without
+`pr_files` → 409 `brief_in_progress` (in-memory per PR) → model + key resolved first
+(missing key → `config_error`) → facts gathered one by one (Intent, closing-keyword
+linked issue with a 5 s timeout, Blast via `container.blast`, latest-per-agent
+undismissed findings, repo docs); each failure only adds to `missing_sources` →
+sections rendered by `renderSection` (one `wrapUntrusted` block each, hunk headers
+only, never code) within per-section quotas → `enforceTotalBudget` over the complete
+messages (drops docs → findings → linked issue → blast callers, then shrinks the body)
+→ one `completeStructured` (`BriefModelOutput`, 1 500 tokens, 60 s) → `groundBrief`
+(paths must match `pr_files` or non-degraded Blast callers; lines must lie in a hunk
+or be a caller line) → upsert with `usage`, `input_tokens`, `dropped` → re-read
+`head_sha` for `stale`. One log line per generation (`pr brief generated` / `failed`).
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
 `GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it

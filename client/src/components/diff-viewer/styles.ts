@@ -3,6 +3,8 @@ import type { Line } from "./helpers";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
 export const s = {
+  /** The new-side line a Review focus link points at (specs/pr-brief AC-73). */
+  lineHighlight: { backgroundColor: "var(--accent-bg)" } satisfies CSSProperties,
   list: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
   empty: { padding: "24px", fontSize: 14, color: "var(--text-muted)", textAlign: "center" } satisfies CSSProperties,
   fileCard: {
@@ -77,8 +79,9 @@ export function chevronFor(open: boolean): CSSProperties {
 
 /** Row background per line kind (add/del tinted, others transparent). */
 export function lineRowFor(kind: Line["kind"]): CSSProperties {
-  const background = kind === "add" ? "var(--code-add)" : kind === "del" ? "var(--code-del)" : "transparent";
-  return { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", background };
+  // Longhand only: `s.lineHighlight` overrides `backgroundColor` without a shorthand conflict.
+  const backgroundColor = kind === "add" ? "var(--code-add)" : kind === "del" ? "var(--code-del)" : "transparent";
+  return { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", backgroundColor };
 }
 
 /** Gutter sign colour per line kind. */

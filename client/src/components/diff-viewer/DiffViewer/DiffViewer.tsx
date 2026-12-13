@@ -14,9 +14,12 @@ import { FileCard } from "../FileCard";
 export function DiffViewer({
   files,
   commenting,
+  focus,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
+  /** File (and new-side line) to open and scroll to, from `?file=&line=`. */
+  focus?: { file: string; line: number | null } | null;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -25,7 +28,13 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f, i) => (
-        <FileCard key={i} file={f} commenting={commenting} />
+        <FileCard
+          key={i}
+          file={f}
+          commenting={commenting}
+          focused={focus?.file === f.path}
+          focusLine={focus?.file === f.path ? focus.line : null}
+        />
       ))}
     </div>
   );

@@ -1,6 +1,6 @@
 # PR Brief: implementation plan
 
-Status: draft · Spec: [`spec.md`](./spec.md) (SPEC-04, Status `draft`, planned at the user's explicit request) · Execution: single agent
+Status: implemented (pending verification) · Spec: [`spec.md`](./spec.md) (SPEC-04, Status `draft`, planned at the user's explicit request) · Execution: single agent
 
 Before editing, read: root `CLAUDE.md`; `server/CLAUDE.md`, `server/README.md`, `server/docs/README.md`,
 `server/LEARNINGS.md`; `client/CLAUDE.md`, `client/README.md`, `client/docs/README.md`,
@@ -139,6 +139,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts'` and `cd client && pnpm typecheck`
 
+- [x] Progress: 2026-12-13, done. Server typecheck green, unit 33 files / 320 tests green; client typecheck green.
+
 ### Phase 2: Server pure helpers and prompt (no DB)
 
 1. **`server/src/modules/brief/constants.ts`**: the following constants.
@@ -220,6 +222,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
    - A patch body line such as `+const secret = 1` never appears in any message (AC-16).
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts'`
+
+- [x] Progress: 2026-12-13, done. Server typecheck green, unit 35 files / 359 tests green.
 
 ### Phase 3: Server service, repository, routes, wiring
 
@@ -336,6 +340,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts' && pnpm exec vitest run .it.test` (Docker required. A run without Docker self-skips and does **not** count as green, per `server/CLAUDE.md`.) Also run `cd server && pnpm db:generate` and confirm it reports no schema changes.
 
+- [x] Progress: 2026-12-13, done. Server typecheck green; unit 38 files / 388 tests green; integration (Docker) 13 files / 78 tests green (incl. `brief.it.test.ts` 11, new `context.it.test.ts` case); `pnpm db:generate` → "No schema changes, nothing to migrate".
+
 ### Phase 4: Client hook and PR Brief block (P1)
 
 1. **`client/src/lib/providers.tsx`** (R1): change `MutationCache({ onError: (err, _v, _c, mutation) => { if (mutation.options.meta?.inlineError === true) return; notify.error(errorMessage(err)); } })`.
@@ -423,6 +429,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
 
 **Checkpoint:** `cd client && pnpm typecheck && pnpm test`
 
+- [x] Progress: 2026-12-13, done. Client typecheck green; tests 44 files / 234 tests green.
+
 ### Phase 5: Files changed navigation (P1 file open and scroll)
 
 1. **`client/src/app/repos/[repoId]/pulls/[number]/helpers.ts`** (new): `tabSearch(search: URLSearchParams, tab: string): string` sets `tab` and deletes `file` and `line` (Q11). `readFocus(search): { file: string | null; line: number | null }` returns `line` only when it is a positive integer.
@@ -437,6 +445,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
    - `client/src/components/diff-viewer/DiffViewer/DiffViewer.test.tsx` (new): stub `Element.prototype.scrollIntoView = vi.fn()` (jsdom lacks it). A file over `AUTO_EXPAND_MAX_LINES` with `focus.file` set renders expanded, and `scrollIntoView` was called on its card (AC-72).
 
 **Checkpoint:** `cd client && pnpm typecheck && pnpm test`
+
+- [x] Progress: 2026-12-13, done. Client typecheck green; tests 46 files / 240 tests green.
 
 ### Phase 6: P2 additions
 
@@ -466,6 +476,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts' && pnpm exec vitest run .it.test` and `cd client && pnpm typecheck && pnpm test`
 
+- [x] Progress: 2026-12-13, done. Server typecheck green; unit 37 files / 393 tests; integration (Docker) 13 files / 78 tests. Client typecheck green; tests 46 files / 245 tests.
+
 ### Phase 7: P3 additions (droppable as a whole)
 
 1. **`PrBrief/BriefSkeleton.tsx`**: `Skeleton` blocks shaped like the banner and two cards, shown while `isPending && !brief` (AC-52).
@@ -485,6 +497,8 @@ Numbers refer to the question round. The user answered "ok" to every recommendat
    - AC-69 has no separate test. Every component in `PrBrief/` uses `useTranslations("brief")`; checked in review.
 
 **Checkpoint:** `cd client && pnpm typecheck && pnpm test`
+
+- [x] Progress: 2026-12-13, done. Client typecheck green; tests 47 files / 254 tests green.
 
 ## Requirement coverage
 

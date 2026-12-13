@@ -51,6 +51,8 @@ export interface ContextStore {
   replaceSkillDocs(skillId: string, repoId: string, paths: string[]): Promise<void>;
   repoUsage(workspaceId: string, repoId: string): Promise<DocUsage[]>;
   repoAttachments(workspaceId: string, repoId: string): Promise<RepoAttachment[]>;
+  /** Paths attached in this repo to any agent or to an enabled skill (may repeat). */
+  repoDocPaths(workspaceId: string, repoId: string): Promise<string[]>;
 }
 
 export interface ContextDeps {
@@ -220,6 +222,28 @@ export class ContextService {
       tokens,
       notes,
     };
+  }
+
+  /**
+   * PR Brief docs (specs/pr-brief, AC-19): the union of paths attached in this
+   * repo to any agent or enabled skill, de-duplicated, sorted by code point and
+   * read through the contained reader. Unreadable files are skipped.
+   */
+  async buildRepoDocs(
+    workspaceId: string,
+    repoId: string,
+  ): Promise<{ cloned: boolean; docs: { path: string; content: string }[] }> {
+    const repo = await this.requireRepo(workspaceId, repoId);
+    if (!repo.clonePath) return { cloned: false, docs: [] };
+    const paths = [...new Set(await this.deps.store.repoDocPaths(workspaceId, repoId))].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    const docs: { path: string; content: string }[] = [];
+    for (const path of paths) {
+      const content = await this.deps.readFile(repo.clonePath, path);
+      if (content != null) docs.push({ path, content });
+    }
+    return { cloned: true, docs };
   }
 
   private async agentAttachments(agentId: string, repoId: string): Promise<ContextAttachments> {

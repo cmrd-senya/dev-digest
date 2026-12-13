@@ -8,6 +8,7 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-11-29: To test a failed review run, give `MockLLMProvider` a `structured` fixture that fails the Review schema (e.g. `{ nope: true }`). `completeStructured` then throws and the run ends `status='failed'`, with no special mock needed. (`test/reviews.it.test.ts:307`, `runOnce`)
 - 2026-11-29: When the API hangs (100% CPU, `/health` times out), find the hot code by sending `kill -USR1 <pid>` to the tsx child to open the inspector on 127.0.0.1:9229, then over its WebSocket call `Debugger.pause` and `Debugger.evaluateOnCallFrame`. The pause interrupts even a busy synchronous loop and shows the stack plus local variables (it found the 133-backslash line). Restart the server afterwards to close the port.
+- 2026-12-13: To test a request while an LLM call is in flight (in-progress guard, a head change mid-call), give `MockLLMProvider` a `structuredGate` promise and release it later; `structuredError` makes `completeStructured` throw after recording the call. Wait for `llm.calls.length > 0` before acting, since the call is recorded before the gate. (`src/adapters/mocks.ts:97`, `completeStructured`; `test/brief.it.test.ts`, AC-10 case)
 
 ## What Doesn't Work
 
@@ -31,6 +32,7 @@ reviewed them. Written by the `engineering-insights` skill.
 
 - 2026-11-29: Declare Drizzle `numeric` columns with `mode: 'number'` (`numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' })`), or Drizzle 0.45 types and returns them as `string`. (`src/db/schema/runs.ts:22`, `agentRuns.costUsd`)
 - 2026-12-13: `pnpm db:migrate` prints pino-like objects with `severity: 'NOTICE'` (`42710 extension "vector" already exists`, `42P07 relation "__drizzle_migrations" already exists`) before `✓ migrations applied`. They are Postgres notices, not failures; only the last line matters. (no code location)
+- 2026-12-13: Do not build token-budget fixtures from one repeated character (`'x'.repeat(3000)`): js-tiktoken `cl100k_base` is near-quadratic on such runs and one test took ~3.6 s; use repeated words or path segments instead. (`test/brief-helpers.test.ts:182`, `longPath`)
 
 ## Recurring Errors & Fixes
 
@@ -45,5 +47,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-06: Conventions Extractor (`modules/conventions`, migration 0011: one LLM call over code-picked files, whole-line grounding gate, per-repo locked re-scan) and Skill versions (`GET /skills/:id/versions`, `POST …/:version/restore`, `version_note`, migration 0012). Specs: `specs/conventions-extractor/`, `specs/skill-versions/`.
 - 2026-12-12: Blast Radius: `modules/blast` (`GET /pulls/:id/blast`, Zod response schema `BlastRadiusReport`, pure mapping in `helpers.ts`), repo-intel facade fixes, Overview tab block, real `get_blast_radius` MCP tool. Spec: `specs/blast-radius/`.
 - 2026-12-13: Project Context: `modules/context` (migration 0014, `agent_context_docs` / `skill_context_docs`), routes `/repos/:id/context(/file)`, `/agents|skills/:id/context`, run executor sends attached docs as `specs` and stores `specs_missing` / `specs_tokens`. Spec: `specs/project-context/`.
+- 2026-12-13: PR Brief: `modules/brief` (`GET`/`POST /pulls/:id/brief`, one `completeStructured` over sections each wrapped once by `renderSection`, `enforceTotalBudget` over the complete messages ≤ 8 000 tokens, server grounding against `pr_files` + Blast callers), `ContextService.buildRepoDocs`, mock options `structuredGate` / `structuredError` / `issueError`. No migration. Spec: `specs/pr-brief/`.
 
 ## Open Questions
