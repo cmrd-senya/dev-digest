@@ -22,3 +22,4 @@ New specs are written by the `specreator` agent in the EARS template from
 | Specreator (agent + hook), SPEC-01 | tooling, all packages | [`specreator/spec.md`](./specreator/spec.md) | draft |
 | Project Context, SPEC-02 | server + client + engine (contracts) | [`project-context/spec.md`](./project-context/spec.md) | approved |
 | Workflow retro (skill), SPEC-03 | tooling, all packages | [`workflow-retro/spec.md`](./workflow-retro/spec.md) | approved |
+| PR Brief, SPEC-04 | server + client | [`pr-brief/spec.md`](./pr-brief/spec.md) | draft |
