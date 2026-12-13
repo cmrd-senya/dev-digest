@@ -31,6 +31,23 @@ describe('langForFile (extension → Lang)', () => {
 });
 
 describe('parseSymbols', () => {
+  it('lists exported plain values as kind const, not unexported ones (blast spec R6.7)', () => {
+    const src = [
+      'export const PrMeta = z.object({',
+      '  id: z.string(),',
+      '});',
+      'const LOCAL = 3;',
+      'export let counter = 0;',
+    ].join('\n');
+    const syms = parseSymbols('src/c.ts', src).map(({ name, kind, line, endLine, exported }) => ({
+      name, kind, line, endLine, exported,
+    }));
+    expect(syms).toEqual([
+      { name: 'PrMeta', kind: 'const', line: 1, endLine: 3, exported: true },
+      { name: 'counter', kind: 'const', line: 5, endLine: 5, exported: true },
+    ]);
+  });
+
   it('finds exported function/arrow/class/method/interface/type/enum with signatures', () => {
     const src = `
 export function rateLimit(req: Request): boolean { return true; }

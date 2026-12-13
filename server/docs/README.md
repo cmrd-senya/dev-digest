@@ -16,6 +16,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Review runs, reviews, findings | `src/modules/reviews/` (`routes.ts` → `service.ts` → `run-executor.ts`; `repository/*.repo.ts`) |
 | Skills (CRUD, import preview, versions) | `src/modules/skills/` (`import.ts` = pure .md/.zip extraction; body snapshots in `skill_versions`, list + restore in `repository.ts`); agent links + counts in `modules/agents/repository.ts` |
 | Conventions Extractor | `src/modules/conventions/` (`helpers.ts` = pure grounding gate + re-scan dedupe, `prompt.ts` = the one structured call; `service.ts` declares its ports, `repository.ts` = `DrizzleConventionsRepository`); wired in `platform/container.ts` as `container.conventions` via the `index.ts` factory; samples from `container.repoIntel.getConventionSamples` |
+| Blast Radius | `src/modules/blast/` (`helpers.ts` = pure facade→contract mapping, `service.ts` declares its ports, `repository.ts` = PR + `pr_files` read); wired as `container.blast`; data from `container.repoIntel.getBlastRadius` |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |
@@ -43,8 +44,18 @@ root configs read with `readContainedFile` → one `completeStructured` call wit
 not sent or whose snippet is not in it → dedupe against accepted/rejected rows →
 replace pending rows. Runs inside the request (one bounded call, no SSE).
 
+**Blast radius.** `GET /pulls/:id/blast` (blast `routes.ts`) → `BlastService.forPull`:
+the PR's `pr_files` paths and patches → one `repoIntel.getBlastRadius` call
+(persistent index; ripgrep fallback tagged `degraded`). The facade scopes changed
+symbols to the diff hunks (`repo-intel/diff.ts`) and walks references into route
+and cron handlers (`repo-intel/blast-walk.ts`, over `file_facts.sites`) →
+`mapBlastResult` groups the flat callers by `viaSymbol`, takes endpoints/crons from
+`factsBySymbol`, builds stats + summary → validated by the `BlastRadiusReport`
+response schema. No model call.
+
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
-`GET /pulls/:id/runs` (timeline), `GET /runs/:id/trace` (stored run trace).
+`GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it
+produced; polled by the devdigest-mcp server), `GET /runs/:id/trace` (stored run trace).
 
 ## Before you change
 

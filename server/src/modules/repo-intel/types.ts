@@ -77,11 +77,11 @@ export interface BlastResult {
   /** "METHOD /path" (via extractEndpoints / file_facts) — flat union. */
   impactedEndpoints: string[];
   /**
-   * Per-caller-file precomputed facts, so consumers (blast) can attribute
-   * endpoints/crons to the changed symbol whose callers live in that file.
-   * Present on the persistent (non-degraded) path; absent otherwise.
+   * Endpoints/crons per changed symbol name, found by walking references to
+   * the handlers that reach it (blast spec R6.4, R6.5). Present on the
+   * persistent path; absent on the ripgrep fallback.
    */
-  factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
+  factsBySymbol?: Record<string, { endpoints: string[]; crons: string[] }>;
   degraded?: boolean;
   reason?: DegradedReason;
 }
@@ -144,7 +144,16 @@ export interface RepoIntel {
   getIndexState(repoId: string): Promise<IndexState>;
 
   // --- Reads --------------------------------------------------------------
-  getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult>;
+  /**
+   * `patches`: unified diff per changed file (`pr_files.patch`). With one,
+   * changed symbols are scoped to the hunks (blast spec R6.1); without, the
+   * whole file counts.
+   */
+  getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    patches?: Record<string, string | null>,
+  ): Promise<BlastResult>;
   getRepoMap(repoId: string, tokenBudget?: number): Promise<RepoMapResult>;
   getFileRank(repoId: string, paths: string[]): Promise<FileRankRow[]>;
   getSymbolsInFiles(repoId: string, paths: string[]): Promise<SymbolRow[]>;

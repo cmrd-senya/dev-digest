@@ -14,3 +14,4 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Skills | server + client + engine | [`docs/features/skills/spec.md`](../../docs/features/skills/spec.md) | `/skills` page, Agent editor `SkillsTab`, `AgentCard` skill count, trace skills tokens |
 | Skill versions | server + client | [`docs/features/skill-versions/spec.md`](../../docs/features/skill-versions/spec.md) | Skill editor **Versions** tab (history, line diff, restore), Config tab change note |
 | Conventions Extractor | server + client | [`docs/features/conventions-extractor/spec.md`](../../docs/features/conventions-extractor/spec.md) | `/repos/:repoId/conventions` (`ConventionsWorkspace`, `ConventionCard`, `CreateSkillModal`), nav item, `lib/hooks/conventions.ts` |
+| Blast Radius | server + client + mcp | [`docs/features/blast-radius/spec.md`](../../docs/features/blast-radius/spec.md) | Overview tab `BlastRadius` block, `lib/hooks/blast.ts`, `messages/en/blast.json` |

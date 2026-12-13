@@ -33,6 +33,7 @@ import type {
   BlastCallerRow,
   BlastChangedSymbol,
   BlastResult,
+  DegradedReason,
   FileRankRow,
   IndexResult,
   IndexState,
@@ -52,6 +53,8 @@ import {
   RESYNC_JOB_KIND,
   SUPPORTED_EXT,
 } from './constants.js';
+import { changesCoveredBy, parsePatch, touchesRange, type PatchChanges } from './diff.js';
+import { attributeFacts, type WalkStart } from './blast-walk.js';
 import { runFullIndex, type IndexPayload } from './pipeline/full.js';
 import { runIncremental } from './pipeline/incremental.js';
 
@@ -217,20 +220,27 @@ export class RepoIntelService implements RepoIntel {
    * every caller gets `rank: 0` and HTTP impact is detected by re-reading the
    * clone (not the index). T2 promotes this path to the persistent layer.
    */
-  async getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult> {
+  async getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    patches: Record<string, string | null> = {},
+  ): Promise<BlastResult> {
     // T3: serve from the persistent index when it's built. Falls through to the
     // ripgrep best-effort below when the flag is off / index is absent.
     if (this.container.config.repoIntelEnabled && changedFiles.length > 0) {
-      const persistent = await this.tryPersistentBlast(repoId, changedFiles);
+      const persistent = await this.tryPersistentBlast(repoId, changedFiles, patches);
       if (persistent) return persistent;
     }
 
+    // Why the persistent index could not serve this (the best-effort result
+    // below is still returned, tagged with the reason).
+    const reason = await this.fallbackBlastReason(repoId);
     const empty: BlastResult = {
       changedSymbols: [],
       callers: [],
       impactedEndpoints: [],
       degraded: true,
-      reason: 'no_data',
+      reason,
     };
 
     const repo = await this.repo.getRepoBasics(repoId);
@@ -296,11 +306,22 @@ export class RepoIntelService implements RepoIntel {
 
     return {
       changedSymbols,
-      callers: callerRows,
+      callers: capCallersPerSymbol(callerRows),
       impactedEndpoints: [...endpoints],
       degraded: true,
-      reason: 'no_data',
+      reason,
     };
+  }
+
+  /** Reason for a blast served by the ripgrep fallback (never throws). */
+  private async fallbackBlastReason(repoId: string): Promise<DegradedReason> {
+    if (!this.container.config.repoIntelEnabled) return 'flag_off';
+    const state = await this.repo.tryGetIndexState(repoId).catch(() => null);
+    if (state?.reason === 'repo_too_large' || state?.degradedReason === 'repo_too_large') {
+      return 'repo_too_large';
+    }
+    if (state?.status === 'failed') return 'index_failed';
+    return 'no_data';
   }
 
   /**
@@ -315,31 +336,74 @@ export class RepoIntelService implements RepoIntel {
   private async tryPersistentBlast(
     repoId: string,
     changedFiles: string[],
+    patches: Record<string, string | null>,
   ): Promise<BlastResult | null> {
     const state = await this.repo.tryGetIndexState(repoId);
     if (!state || (state.status !== 'full' && state.status !== 'partial')) return null;
 
-    // Changed symbols = declared in a changed file. Skip the qualified
+    // Changed symbols = declared in a changed file AND touched by its diff
+    // (spec R6.1); a file without a patch counts whole. Skip the qualified
     // `Class.method` dual-emit (the bare form already covers the name).
+    const diffs = new Map<string, PatchChanges | null>(
+      changedFiles.map((f) => [f, patches[f] ? parsePatch(patches[f]!, f) : null]),
+    );
     const declRows = await this.repo.getSymbolRows(repoId, changedFiles);
     const changedSymbols: BlastChangedSymbol[] = [];
+    const starts: WalkStart[] = [];
+    const changedKeys = new Set<string>();
     const nameSet = new Set<string>();
-    const seenSym = new Set<string>();
-    for (const s of declRows) {
-      if (s.name.includes('.')) continue;
-      const key = `${s.name}:${s.path}`;
-      if (!seenSym.has(key)) {
-        seenSym.add(key);
+    const touched = declRows.filter((s) => {
+      if (s.name.includes('.')) return false;
+      const d = diffs.get(s.path);
+      const line = s.line ?? 0;
+      return !d || touchesRange(d, line, s.endLine ?? line);
+    });
+    const range = (s: (typeof touched)[number]) => ({ start: s.line ?? 0, end: s.endLine ?? s.line ?? 0 });
+    for (const s of touched) {
+      const { start: line, end: endLine } = range(s);
+      const d = diffs.get(s.path);
+      // R6.9: a container (class, object) whose every change lies inside its
+      // touched members is not itself changed; its members are listed instead.
+      if (d) {
+        const inner = touched
+          .filter((o) => o !== s && o.path === s.path)
+          .map(range)
+          .filter((r) => r.start >= line && r.end <= endLine && r.end - r.start < endLine - line);
+        if (changesCoveredBy(d, { start: line, end: endLine }, inner)) continue;
+      }
+      const key = `${s.name}\u0000${s.path}`;
+      if (!changedKeys.has(key)) {
+        changedKeys.add(key);
         changedSymbols.push({ file: s.path, name: s.name, kind: s.kind });
       }
+      starts.push({ name: s.name, file: s.path, line, endLine });
       nameSet.add(s.name);
     }
+    // R6.2: declarations the PR adds are not in the base-branch index. List
+    // them; nothing indexed can call them yet. Helpers added to test files
+    // (fixtures, builders) are not part of what the change can break.
+    const declaredAtBase = new Set(declRows.map((s) => `${s.name}\u0000${s.path}`));
+    for (const [file, d] of diffs) {
+      if (isTestPath(file)) continue;
+      for (const a of d?.addedDecls ?? []) {
+        const key = `${a.name}\u0000${file}`;
+        if (declaredAtBase.has(key) || changedKeys.has(key)) continue;
+        changedKeys.add(key);
+        changedSymbols.push({ file, name: a.name, kind: a.kind });
+      }
+    }
+    // A partial index still serves data, but the map may miss callers.
+    const partial =
+      state.status === 'partial' ? ({ degraded: true, reason: 'index_partial' } as const) : ({ degraded: false } as const);
     if (nameSet.size === 0) {
-      return { changedSymbols, callers: [], impactedEndpoints: [], degraded: false };
+      return { changedSymbols, callers: [], impactedEndpoints: [], factsBySymbol: {}, ...partial };
     }
 
-    // Resolved cross-file callers.
-    const callerRows = await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet]);
+    // Resolved cross-file callers of the changed symbols only (a same-named,
+    // untouched symbol in another changed file does not count).
+    const callerRows = (await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet])).filter(
+      (c) => c.declFile !== null && changedKeys.has(`${c.toSymbol}\u0000${c.declFile}`),
+    );
     const callerFiles = [...new Set(callerRows.map((c) => c.fromPath))];
 
     // Enclosing caller symbol from the callers' persistent symbol rows.
@@ -354,6 +418,8 @@ export class RepoIntelService implements RepoIntel {
     const callers: BlastCallerRow[] = [];
     const seenCaller = new Set<string>();
     for (const c of callerRows) {
+      // A symbol is not its own caller: drop uses inside its declaring file.
+      if (c.fromPath === c.declFile) continue;
       const enclosing =
         enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line) ??
         c.fromPath.split('/').pop() ??
@@ -371,22 +437,17 @@ export class RepoIntelService implements RepoIntel {
     }
     callers.sort((a, b) => b.rank - a.rank);
 
-    // Precomputed facts per caller file (endpoints + crons), so consumers can
-    // attribute them to the changed symbol whose callers live in that file.
-    const facts = await this.repo.getFileFacts(repoId, callerFiles);
-    const endpoints = new Set<string>();
-    const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
-    for (const f of facts) {
-      factsByFile[f.filePath] = { endpoints: f.endpoints, crons: f.crons };
-      for (const e of f.endpoints) endpoints.add(e);
-    }
+    // Endpoints/crons per changed symbol: follow references into handlers
+    // (spec R6.4), plus handlers the diff edits directly (R6.5).
+    const factsBySymbol = await attributeFacts(this.repo, repoId, starts, diffs, isTestPath);
+    const endpoints = new Set(Object.values(factsBySymbol).flatMap((f) => f.endpoints));
 
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers: capCallersPerSymbol(callers),
       impactedEndpoints: [...endpoints],
-      factsByFile,
-      degraded: false,
+      factsBySymbol,
+      ...partial,
     };
   }
 
@@ -702,6 +763,21 @@ export class RepoIntelService implements RepoIntel {
   }
 }
 
+/**
+ * Keep at most MAX_CALLERS_PER_SYMBOL callers for each changed symbol, in input
+ * order (the persistent path sorts by rank first). A cap on the whole list
+ * would let one heavily used symbol hide every other symbol's callers.
+ */
+export function capCallersPerSymbol(rows: BlastCallerRow[]): BlastCallerRow[] {
+  const perSymbol = new Map<string, number>();
+  return rows.filter((r) => {
+    const n = perSymbol.get(r.viaSymbol) ?? 0;
+    if (n >= MAX_CALLERS_PER_SYMBOL) return false;
+    perSymbol.set(r.viaSymbol, n + 1);
+    return true;
+  });
+}
+
 /** How many top-ranked files seed `getCriticalPaths` dependency chains. */
 const CRITICAL_PATH_ROOTS = 5;
 
@@ -730,6 +806,13 @@ const JUNK_PATH_PATTERNS = [
 function isJunkPath(path: string): boolean {
   const lower = path.toLowerCase();
   return JUNK_PATH_PATTERNS.some((p) => lower.includes(p));
+}
+
+/** Test files: their `app.inject` URLs are requests, not served endpoints. */
+const TEST_PATH_PATTERNS = ['.test.', '.spec.', '__tests__/', '/test/', '/tests/', '/e2e/'];
+function isTestPath(path: string): boolean {
+  const lower = `/${path.toLowerCase()}`;
+  return TEST_PATH_PATTERNS.some((p) => lower.includes(p));
 }
 
 /** Enclosing top-level (bare-name) symbol for a line, from persistent rows. */

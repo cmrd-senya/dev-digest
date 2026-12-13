@@ -324,7 +324,22 @@ function handleDecl(
         const name = getField(decl, 'name')?.text();
         if (!name || KEYWORDS.has(name)) continue;
         const value = getField(decl, 'value');
-        if (!isFunctionLike(value)) continue;
+        if (!isFunctionLike(value)) {
+          // Exported plain values (Zod schemas, config objects) are part of a
+          // module's API, so a diff that changes one names it (blast spec R6.7).
+          // Unexported locals stay out: they would flood the symbol table.
+          if (!exported || !value) continue;
+          out.push({
+            name,
+            kind: 'const',
+            line: lineOf(decl),
+            endLine: endLineOf(decl),
+            exported,
+            signature: headSignatureOfVariable(decl),
+          });
+          declLines.set(name, lineOf(decl));
+          continue;
+        }
         out.push({
           name,
           kind: 'function',

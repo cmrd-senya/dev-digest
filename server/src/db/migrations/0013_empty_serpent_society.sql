@@ -1,0 +1,1 @@
+ALTER TABLE "file_facts" ADD COLUMN "sites" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -18,6 +18,7 @@ import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
 import type { DegradedReason, FileRankRow, IndexState, IndexStatus } from './types.js';
+import type { FactSite } from '../../adapters/codeindex/extract.js';
 
 /** Chunk size for batched inserts — same value blast already uses. */
 const INSERT_CHUNK_SIZE = 500;
@@ -100,6 +101,16 @@ export interface IndexerFileFactsRow {
   filePath: string;
   endpoints: string[];
   crons: string[];
+  /** Registrations with line ranges; `[]` on rows written before indexer v3. */
+  sites: FactSite[];
+}
+
+/** A reference row for the blast endpoint walk. */
+export interface WalkReferenceRow {
+  fromPath: string;
+  toSymbol: string;
+  line: number;
+  declFile: string | null;
 }
 
 /** Candidate row for the repo-map renderer (symbols × file_rank). */
@@ -126,6 +137,8 @@ export interface FullSymbolRow {
 export interface ResolvedCallerRow {
   fromPath: string;
   toSymbol: string;
+  /** File the referenced symbol resolved to (one of the requested decl files). */
+  declFile: string | null;
   line: number;
   rank: number;
 }
@@ -377,6 +390,7 @@ export class RepoIntelRepository {
       filePath: r.filePath,
       endpoints: r.endpoints,
       crons: r.crons,
+      sites: r.sites,
     }));
     for (let i = 0; i < values.length; i += INSERT_CHUNK_SIZE) {
       await this.db.insert(t.fileFacts).values(values.slice(i, i + INSERT_CHUNK_SIZE));
@@ -422,6 +436,45 @@ export class RepoIntelRepository {
       JOIN uniq u ON u.ref_id = c.ref_id
       WHERE r.id = c.ref_id
     `);
+
+    // Barrel pass (blast spec R6.6): `import { X } from './X'` lands on
+    // `X/index.ts`, which re-exports X from a sibling and declares nothing
+    // itself, so the pass above finds no candidate. Look one hop through an
+    // `index.*` file that does not declare the name. Only for references with
+    // NO direct candidate (an ambiguous one stays unresolved), and only when
+    // the candidate behind the barrel is unique.
+    await this.db.execute(sql`
+      WITH cand AS (
+        SELECT r.id AS ref_id, e2.to_file AS decl
+        FROM "references" r
+        JOIN file_edges e1 ON e1.repo_id = r.repo_id AND e1.from_file = r.from_path
+        JOIN file_edges e2 ON e2.repo_id = r.repo_id AND e2.from_file = e1.to_file
+        JOIN symbols s ON s.repo_id = r.repo_id AND s.path = e2.to_file
+                      AND s.name = r.to_symbol AND s.exported = true
+        WHERE r.repo_id = ${repoId}
+          AND r.decl_file IS NULL
+          AND e1.to_file ~ '(^|/)index\\.(ts|tsx|js|jsx|mjs|cjs)$'
+          AND NOT EXISTS (
+            SELECT 1 FROM symbols sb
+            WHERE sb.repo_id = r.repo_id AND sb.path = e1.to_file AND sb.name = r.to_symbol
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM file_edges e0
+            JOIN symbols s0 ON s0.repo_id = e0.repo_id AND s0.path = e0.to_file
+                           AND s0.name = r.to_symbol AND s0.exported = true
+            WHERE e0.repo_id = r.repo_id AND e0.from_file = r.from_path
+          )
+        GROUP BY r.id, e2.to_file
+      ),
+      uniq AS (
+        SELECT ref_id FROM cand GROUP BY ref_id HAVING count(*) = 1
+      )
+      UPDATE "references" r
+      SET decl_file = c.decl
+      FROM cand c
+      JOIN uniq u ON u.ref_id = c.ref_id
+      WHERE r.id = c.ref_id
+    `);
   }
 
   // -------------------------------------------------------------------------
@@ -434,6 +487,15 @@ export class RepoIntelRepository {
       .select({ fromFile: t.fileEdges.fromFile, toFile: t.fileEdges.toFile })
       .from(t.fileEdges)
       .where(eq(t.fileEdges.repoId, repoId));
+  }
+
+  /** Import edges INTO the given files (who imports them): one hop of a reverse walk. */
+  async getImportersOf(repoId: string, files: string[]): Promise<IndexerEdgeRow[]> {
+    if (files.length === 0) return [];
+    return this.db
+      .select({ fromFile: t.fileEdges.fromFile, toFile: t.fileEdges.toFile })
+      .from(t.fileEdges)
+      .where(and(eq(t.fileEdges.repoId, repoId), inArray(t.fileEdges.toFile, files)));
   }
 
   /** `{path, percentile}` for the given paths (smart-diff / run-executor). */
@@ -510,6 +572,7 @@ export class RepoIntelRepository {
       .select({
         fromPath: t.references.fromPath,
         toSymbol: t.references.toSymbol,
+        declFile: t.references.declFile,
         line: t.references.line,
         rank: t.fileRank.rank,
       })
@@ -530,7 +593,34 @@ export class RepoIntelRepository {
       );
   }
 
-  /** Per-file facts (endpoints/crons) for the given files. */
+  /**
+   * References to any of `names` made from `fromPaths` (blast endpoint walk,
+   * spec R6.4). Resolved or not: the caller filters on `decl_file`.
+   */
+  async getReferencesFrom(
+    repoId: string,
+    fromPaths: string[],
+    names: string[],
+  ): Promise<WalkReferenceRow[]> {
+    if (fromPaths.length === 0 || names.length === 0) return [];
+    return this.db
+      .select({
+        fromPath: t.references.fromPath,
+        toSymbol: t.references.toSymbol,
+        line: t.references.line,
+        declFile: t.references.declFile,
+      })
+      .from(t.references)
+      .where(
+        and(
+          eq(t.references.repoId, repoId),
+          inArray(t.references.fromPath, fromPaths),
+          inArray(t.references.toSymbol, names),
+        ),
+      );
+  }
+
+  /** Per-file facts (endpoints/crons and their sites) for the given files. */
   async getFileFacts(repoId: string, files: string[]): Promise<IndexerFileFactsRow[]> {
     if (files.length === 0) return [];
     const rows = await this.db
@@ -538,6 +628,7 @@ export class RepoIntelRepository {
         filePath: t.fileFacts.filePath,
         endpoints: t.fileFacts.endpoints,
         crons: t.fileFacts.crons,
+        sites: t.fileFacts.sites,
       })
       .from(t.fileFacts)
       .where(and(eq(t.fileFacts.repoId, repoId), inArray(t.fileFacts.filePath, files)));
@@ -545,6 +636,7 @@ export class RepoIntelRepository {
       filePath: r.filePath,
       endpoints: (r.endpoints as string[]) ?? [],
       crons: (r.crons as string[]) ?? [],
+      sites: (r.sites as FactSite[]) ?? [],
     }));
   }
 
@@ -610,6 +702,7 @@ export class RepoIntelRepository {
       filePath: r.filePath,
       endpoints: r.endpoints,
       crons: r.crons,
+      sites: r.sites,
     }));
     for (let i = 0; i < values.length; i += INSERT_CHUNK_SIZE) {
       await this.db.insert(t.fileFacts).values(values.slice(i, i + INSERT_CHUNK_SIZE));

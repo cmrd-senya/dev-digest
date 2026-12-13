@@ -81,6 +81,13 @@ export const fileFacts = pgTable(
     filePath: text('file_path').notNull(),
     endpoints: jsonb('endpoints').notNull().default([]),
     crons: jsonb('crons').notNull().default([]),
+    /**
+     * Each registration with its line range, `{ kind, value, line, endLine }[]`
+     * (`FactSite` in adapters/codeindex/extract.ts), so blast attributes an
+     * endpoint only to code inside its handler. `[]` on rows written before
+     * indexer v3: read as one site spanning the file.
+     */
+    sites: jsonb('sites').notNull().default([]),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.repoId, t.filePath] }),
