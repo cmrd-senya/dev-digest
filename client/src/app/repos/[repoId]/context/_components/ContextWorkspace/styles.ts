@@ -1,0 +1,50 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for ContextWorkspace. */
+export const s = {
+  wrap: { maxWidth: 1240, margin: "0 auto", padding: "28px 32px 48px" } satisfies CSSProperties,
+  header: { display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 16 } satisfies CSSProperties,
+  titleCol: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  h1: { fontSize: 24, fontWeight: 700, margin: 0 } satisfies CSSProperties,
+  repo: { fontFamily: "var(--font-mono)", color: "var(--accent-text)" } satisfies CSSProperties,
+  subtitle: { fontSize: 13.5, color: "var(--text-muted)", margin: "6px 0 0" } satisfies CSSProperties,
+  note: { fontSize: 12.5, color: "var(--text-muted)", marginBottom: 10 } satisfies CSSProperties,
+  missing: {
+    padding: "10px 14px",
+    borderRadius: 8,
+    border: "1px solid var(--warn)",
+    backgroundColor: "var(--warn-bg)",
+    fontSize: 13,
+    marginBottom: 14,
+    lineHeight: 1.45,
+  } satisfies CSSProperties,
+  missingTitle: { fontWeight: 600, marginBottom: 2 } satisfies CSSProperties,
+  missingList: { margin: "6px 0 0", paddingLeft: 18 } satisfies CSSProperties,
+  missingPath: { fontFamily: "var(--font-mono)", overflowWrap: "anywhere" } satisfies CSSProperties,
+  split: {
+    display: "grid",
+    gridTemplateColumns: "minmax(240px, 320px) minmax(0, 1fr)",
+    gap: 16,
+    alignItems: "start",
+  } satisfies CSSProperties,
+  pane: {
+    borderRadius: 10,
+    border: "1px solid var(--border)",
+    backgroundColor: "var(--bg-surface)",
+    padding: 10,
+    minWidth: 0,
+    maxHeight: "70vh",
+    overflow: "auto",
+  } satisfies CSSProperties,
+  preview: {
+    borderRadius: 10,
+    border: "1px solid var(--border)",
+    backgroundColor: "var(--bg-surface)",
+    padding: "16px 20px",
+    minWidth: 0,
+    minHeight: 240,
+  } satisfies CSSProperties,
+  hint: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  footer: { marginTop: 12, fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  loading: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+} as const;

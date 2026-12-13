@@ -12,6 +12,7 @@ import { useCreateSkill, useDeleteSkill, useRestoreSkillVersion, useUpdateSkill 
 import { useToast } from "@/lib/toast";
 import { SKILL_VERSION_NOTE_MAX } from "@/lib/skills";
 import { ConfigTab } from "./_components/ConfigTab/ConfigTab";
+import { ContextTab } from "./_components/ContextTab/ContextTab";
 import { PreviewTab } from "./_components/PreviewTab/PreviewTab";
 import { VersionsTab } from "./_components/VersionsTab/VersionsTab";
 import { EDITOR_TABS, SAVED_ONLY_TABS, type EditorTabKey } from "./constants";
@@ -136,6 +137,8 @@ export function SkillEditor({
       <div style={s.body}>
         {tab === "preview" ? (
           <PreviewTab draft={draft} />
+        ) : tab === "context" && skill ? (
+          <ContextTab key={skill.id} skill={skill} />
         ) : tab === "versions" && skill ? (
           <VersionsTab
             skill={skill}

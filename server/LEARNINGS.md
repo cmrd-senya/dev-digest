@@ -25,10 +25,12 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-06: `text(..., { enum: [...] })` columns (e.g. `skills.source`) are checked only by TypeScript; adding a value needs no migration (`pnpm db:generate` reports no changes), but both `@devdigest/shared` copies must get it. (`src/db/schema/skills.ts:14`, `skills.source`)
 - 2026-12-06: `modules/conventions` is the first module wired the onion-architecture way: ports declared in `service.ts`, `DrizzleConventionsRepository` in `repository.ts`, a factory in `index.ts`, built in a `Container` getter, routes use `app.container.conventions`. The `UnitOfWork`/`TxScope` the onion skill describes does not exist yet (`modules/_shared/` has only `context.ts` and `schemas.ts`), so an atomic read-decide-write passes the pure decision as a callback into the repository method (`replacePending(ws, repoId, select, n)`). Copy this shape for the next module. (`src/platform/container.ts:111`, `conventions`)
 - 2026-12-12: `pr_files` is only (re)written when `GET /pulls/:id` runs (the web app's PR open, or devdigest-mcp's `loadPull`); the PR-list sync does not fill it. A feature that reads changed files from the DB (`modules/blast`) sees none for a PR nobody opened, so its MCP tool must call `loadPull` first. (`src/modules/blast/repository.ts:10`, `findPull`)
+- 2026-12-13: When one module needs a type another module returns (the run executor and `RunSpecs` from `modules/context`), derive it from the container instead of importing the module folder: `Awaited<ReturnType<Container['context']['buildRunSpecs']>>`. A type-only import still breaks the server rule "do not import from another module's folder". (`src/modules/reviews/run-executor.ts:13`, `RunSpecs`)
 
 ## Tool & Library Notes
 
 - 2026-11-29: Declare Drizzle `numeric` columns with `mode: 'number'` (`numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' })`), or Drizzle 0.45 types and returns them as `string`. (`src/db/schema/runs.ts:22`, `agentRuns.costUsd`)
+- 2026-12-13: `pnpm db:migrate` prints pino-like objects with `severity: 'NOTICE'` (`42710 extension "vector" already exists`, `42P07 relation "__drizzle_migrations" already exists`) before `✓ migrations applied`. They are Postgres notices, not failures; only the last line matters. (no code location)
 
 ## Recurring Errors & Fixes
 
@@ -42,5 +44,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-06: Skills: `modules/skills` (CRUD, versioned body, `.md`/`.zip` import preview via fflate + yaml), `skill_count` on agents, workspace check on link, run-executor sends enabled linked skills and stores `skills_tokens`; seed adds Test Quality Reviewer + 3 skills. Spec: `specs/skills/`.
 - 2026-12-06: Conventions Extractor (`modules/conventions`, migration 0011: one LLM call over code-picked files, whole-line grounding gate, per-repo locked re-scan) and Skill versions (`GET /skills/:id/versions`, `POST …/:version/restore`, `version_note`, migration 0012). Specs: `specs/conventions-extractor/`, `specs/skill-versions/`.
 - 2026-12-12: Blast Radius: `modules/blast` (`GET /pulls/:id/blast`, Zod response schema `BlastRadiusReport`, pure mapping in `helpers.ts`), repo-intel facade fixes, Overview tab block, real `get_blast_radius` MCP tool. Spec: `specs/blast-radius/`.
+- 2026-12-13: Project Context: `modules/context` (migration 0014, `agent_context_docs` / `skill_context_docs`), routes `/repos/:id/context(/file)`, `/agents|skills/:id/context`, run executor sends attached docs as `specs` and stores `specs_missing` / `specs_tokens`. Spec: `specs/project-context/`.
 
 ## Open Questions

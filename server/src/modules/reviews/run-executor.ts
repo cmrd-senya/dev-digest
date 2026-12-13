@@ -9,6 +9,9 @@ import { ENRICHMENT_TIMEOUT_MS, REVIEW_STRATEGY } from './constants.js';
 import { taskLine, withTimeout } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 
+/** One run's Project context, as `container.context.buildRunSpecs` returns it. */
+type RunSpecs = Awaited<ReturnType<Container['context']['buildRunSpecs']>>;
+
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
   constructor() {
@@ -153,6 +156,10 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
+    // Project context resolved for this run; kept outside the try so a later
+    // failure still records what was read / missing (spec AC-43, plan D14).
+    let projectCtx: RunSpecs | undefined;
+
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
       // key is missing — caught below and persisted as a failed run.)
@@ -207,6 +214,17 @@ export class ReviewRunExecutor {
           (effective.length > 0 ? ` (${effective.map((sk) => sk.name).join(', ')})` : ''),
       );
 
+      // Project context: attached repo docs (own, then inherited from enabled
+      // skills), read from the clone. Not time-boxed by the enrichment budget.
+      projectCtx = await this.container.context.buildRunSpecs(agent.id, { id: repo.id, clonePath: repo.clonePath });
+      for (const note of projectCtx.notes) runLog.info(note);
+      runLog.info(
+        projectCtx.read.length + projectCtx.missing.length === 0
+          ? 'Project context: none attached'
+          : `Project context: ${projectCtx.read.length} read, ${projectCtx.missing.length} missing (${projectCtx.tokens} tokens)`,
+      );
+      if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -220,6 +238,8 @@ export class ReviewRunExecutor {
         // to the studio default. single-pass = whole diff in one call.
         strategy: agent.strategy ?? REVIEW_STRATEGY,
         ...(skills.length > 0 ? { skills } : {}),
+        // Project context: omitted when nothing is sent, so the prompt is unchanged.
+        ...(projectCtx.specs.length > 0 ? { specs: projectCtx.specs } : {}),
         // T1.3 — pass the callers digest only when we built one. assemblePrompt
         // omits the section when this is empty/undefined.
         ...(callersDigest ? { callers: callersDigest } : {}),
@@ -300,6 +320,9 @@ export class ReviewRunExecutor {
           skills_tokens: outcome.assembly.skills
             ? this.container.tokenizer.count(outcome.assembly.skills)
             : null,
+          specs_tokens: outcome.assembly.specs
+            ? this.container.tokenizer.count(outcome.assembly.specs)
+            : null,
         },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
@@ -309,7 +332,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: projectCtx.read,
+        specs_missing: projectCtx.missing,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -339,7 +363,7 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, projectCtx))
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
@@ -444,6 +468,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     grounding: string,
     durationMs = 0,
+    ctx?: RunSpecs,
   ): RunTrace {
     return {
       config: {
@@ -455,11 +480,19 @@ export class ReviewRunExecutor {
         source: 'local',
       },
       stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: {
+        system: agent.systemPrompt,
+        skills: null,
+        memory: null,
+        specs: null,
+        specs_tokens: null,
+        user: '',
+      },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      specs_read: ctx?.read ?? [],
+      ...(ctx ? { specs_missing: ctx.missing } : {}),
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

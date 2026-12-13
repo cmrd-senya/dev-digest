@@ -35,6 +35,10 @@ import { createConventionsService, type ConventionsService } from '../modules/co
 import { DrizzleConventionsRepository } from '../modules/conventions/repository.js';
 import { createBlastService, type BlastService } from '../modules/blast/index.js';
 import { DrizzleBlastRepository } from '../modules/blast/repository.js';
+import { createContextService, type ContextService } from '../modules/context/index.js';
+import { DrizzleContextRepository } from '../modules/context/repository.js';
+import { listDocFiles } from '../modules/context/walk.js';
+import { EXCLUDED_DIRS } from '../modules/repo-intel/constants.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -80,6 +84,7 @@ export class Container {
   private _reviewRepo?: ReviewRepository;
   private _conventions?: ConventionsService;
   private _blast?: BlastService;
+  private _context?: ContextService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -129,6 +134,20 @@ export class Container {
         getBlastRadius: (repoId, files, patches) => this.repoIntel.getBlastRadius(repoId, files, patches),
         getIndexState: (repoId) => this.repoIntel.getIndexState(repoId),
       },
+    }));
+  }
+
+  /**
+   * Project Context: clone Markdown docs + per-repo attachments (specs/project-context).
+   * The tokenizer is read through the getter so `ContainerOverrides.tokenizer` applies.
+   */
+  get context(): ContextService {
+    return (this._context ??= createContextService({
+      store: new DrizzleContextRepository(this.db),
+      readFile: readContainedFile,
+      listFiles: listDocFiles,
+      excludedDirs: EXCLUDED_DIRS,
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
     }));
   }
 

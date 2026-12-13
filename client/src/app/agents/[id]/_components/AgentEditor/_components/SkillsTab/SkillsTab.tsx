@@ -10,7 +10,8 @@ import { Badge, Checkbox, EmptyState, ErrorState, Icon, Skeleton } from "@devdig
 import type { Agent } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type-badge/SkillTypeBadge";
 import { useAgentSkillLinks, useSetAgentSkills, useSkills } from "@/lib/hooks/skills";
-import { buildRows, linkedIds, moveBy, moveTo, toggleLink } from "./helpers";
+import { moveBy, moveTo, toggleLink } from "@/lib/reorder";
+import { buildRows, linkedIds } from "./helpers";
 import { s } from "./styles";
 
 export function SkillsTab({ agent }: { agent: Agent }) {

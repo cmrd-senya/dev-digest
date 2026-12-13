@@ -75,4 +75,31 @@ describe("A5 Run Trace drawer (smoke)", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
   });
+
+  it("shows the Project context block with tokens, read and missing specs (AC-44 … AC-46)", () => {
+    const specs = '<untrusted source="spec-0">\npath: specs/a.md\n\nRate limits MUST return 429\n</untrusted>';
+    current.trace = {
+      ...TRACE,
+      prompt_assembly: { ...TRACE.prompt_assembly, specs, specs_tokens: 321 },
+      specs_read: ["specs/a.md"],
+      specs_missing: ["specs/gone.md"],
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    const label = screen.getByText("Project context — attached specs (untrusted)");
+    expect(screen.getByText("+321 tokens")).toBeInTheDocument();
+    expect(screen.getByText("Specs read")).toBeInTheDocument();
+    expect(screen.getByText("specs/a.md")).toBeInTheDocument();
+    expect(screen.getByText("Specs missing")).toBeInTheDocument();
+    expect(screen.getByText("specs/gone.md")).toBeInTheDocument();
+    fireEvent.click(label);
+    expect(screen.getByText(/Rate limits MUST return 429/)).toBeInTheDocument();
+  });
+
+  it("a legacy trace without specs_missing / specs_tokens renders without those rows (AC-47)", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("Specs read")).toBeInTheDocument();
+    expect(screen.queryByText("Specs missing")).not.toBeInTheDocument();
+    expect(screen.queryByText("Project context — attached specs (untrusted)")).not.toBeInTheDocument();
+  });
 });

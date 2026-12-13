@@ -47,7 +47,8 @@
     "tabs": {
       "config": "Config",
       "preview": "Preview",
-      "versions": "Versions"
+      "versions": "Versions",
+      "context": "Context"
     }
   },
   "versions": {
@@ -122,5 +123,12 @@
     "tooLarge": "The file is larger than 1 MiB.",
     "savedToast": "Imported \"{name}\"",
     "badType": "Use a Markdown file (.md) or a .zip archive."
+  },
+  "context": {
+    "title": "Project context",
+    "selectRepo": "Select a repo in the sidebar to attach its documents.",
+    "usedBy": "Used by {count, plural, one {# agent} other {# agents}}",
+    "serializesAs": "Serializes as",
+    "loadError": "Couldn’t load the project context"
   }
 }

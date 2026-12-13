@@ -53,7 +53,7 @@ delimiter-wrapped (`prompt.ts:104-122`):
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks)
+## Project context       (untrusted: repo docs attached to the agent / its skills; each starts with `path:`; ≤20k tokens each, ≤50k total)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```

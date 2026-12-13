@@ -17,6 +17,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Skills (CRUD, import preview, versions) | `src/modules/skills/` (`import.ts` = pure .md/.zip extraction; body snapshots in `skill_versions`, list + restore in `repository.ts`); agent links + counts in `modules/agents/repository.ts` |
 | Conventions Extractor | `src/modules/conventions/` (`helpers.ts` = pure grounding gate + re-scan dedupe, `prompt.ts` = the one structured call; `service.ts` declares its ports, `repository.ts` = `DrizzleConventionsRepository`); wired in `platform/container.ts` as `container.conventions` via the `index.ts` factory; samples from `container.repoIntel.getConventionSamples` |
 | Blast Radius | `src/modules/blast/` (`helpers.ts` = pure facade→contract mapping, `service.ts` declares its ports, `repository.ts` = PR + `pr_files` read); wired as `container.blast`; data from `container.repoIntel.getBlastRadius` |
+| Project Context | `src/modules/context/` (`helpers.ts` = pure category / dedupe / truncation / budget, `walk.ts` = Markdown walk of a clone, `service.ts` declares its ports + `buildRunSpecs`, `repository.ts` = `agent_context_docs` / `skill_context_docs`); wired as `container.context` (gets `EXCLUDED_DIRS` from repo-intel through the container). A list over 2,000 docs flags attachments beyond the cap as missing |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |
@@ -52,6 +53,14 @@ and cron handlers (`repo-intel/blast-walk.ts`, over `file_facts.sites`) →
 `mapBlastResult` groups the flat callers by `viaSymbol`, takes endpoints/crons from
 `factsBySymbol`, builds stats + summary → validated by the `BlastRadiusReport`
 response schema. No model call.
+
+**Project context at run time.** `run-executor.ts` → `container.context.buildRunSpecs`
+(after the skills, outside the enrichment budget): the agent's own attachments for the
+PR's repo, then those of its linked, enabled skills, deduped → each read from the clone
+with `readContainedFile` (unreadable → `specs_missing`) → `path:` line + content,
+truncated to 20,000 tokens → 50,000-token block budget (skips logged) → passed as
+`specs` to `reviewPullRequest`, which wraps each under `## Project context`. The trace
+stores `specs_read`, `specs_missing` and `prompt_assembly.specs_tokens`.
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
 `GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it

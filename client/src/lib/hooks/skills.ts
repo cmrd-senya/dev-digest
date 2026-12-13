@@ -28,6 +28,8 @@ function invalidateLinkCounts(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: skillKeys.all });
   void qc.invalidateQueries({ queryKey: ["agents"] });
   void qc.invalidateQueries({ queryKey: ["agent"] });
+  // Linked, enabled skills decide which Project Context docs agents inherit.
+  void qc.invalidateQueries({ queryKey: ["context"] });
 }
 
 export function useSkills() {
