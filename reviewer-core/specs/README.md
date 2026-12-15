@@ -12,6 +12,7 @@ and `plan.md` (steps) side by side, and mark the status at the top.
 | Specreator (agent + hook) | tooling, all packages | [`specs/specreator/spec.md`](../../specs/specreator/spec.md) (draft) | none: writes specs in this folder and link rows in this README |
 | Project Context | server + client + engine (contracts) | [`specs/project-context/spec.md`](../../specs/project-context/spec.md) (approved) | no engine change: uses the existing `specs` slot (`wrapUntrusted('spec-<i>')` under `## Project context`); grounding/score unchanged |
 | Workflow retro (skill) | tooling, all packages | [`specs/workflow-retro/spec.md`](../../specs/workflow-retro/spec.md) (approved) | none: reads Claude Code transcripts, writes `docs/workflow-retros/` |
+| LLM call deadlines | server + engine | [`specs/llm-call-deadlines/spec.md`](../../specs/llm-call-deadlines/spec.md) (draft) | `OpenRouterProvider` abort signal per attempt (covers body read), honours `req.timeoutMs` / `req.signal`, `fetch` option; `reviewPullRequest` forwards `timeoutMs` / `signal` / `maxTokens` (`DEFAULT_REVIEW_MAX_TOKENS`); grounding/score/`wrapUntrusted`/purity unchanged |
 
 No engine-only spec yet. Any spec here must state how it keeps the invariants in
 [`../docs/README.md`](../docs/README.md#invariants-do-not-break) (grounding gate,
