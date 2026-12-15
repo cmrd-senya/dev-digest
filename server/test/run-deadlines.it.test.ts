@@ -138,7 +138,7 @@ d('LLM call deadlines in the run executor (SPEC-05, Testcontainers pg)', () => {
     const app = await appWith(mock, deadlines);
     const { repo, pr } = await setupRepoAndPr();
     const reviewRepo = new ReviewRepository(pg.handle.db);
-    const jobs = [];
+    const jobs: Parameters<ReviewRunExecutor['executeRuns']>[3] = [];
     for (const a of agents) {
       const agent = await createAgent(app, a.name, a.provider);
       const runId = await reviewRepo.createAgentRun({
