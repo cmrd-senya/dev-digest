@@ -10,6 +10,18 @@ export const s = {
     flexDirection: "column",
     gap: 12,
   } satisfies CSSProperties,
+  /** Same look as the PR Brief card titles (Risk areas, Review focus). */
+  cardTitle: {
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+    margin: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+  } satisfies CSSProperties,
   stats: {
     display: "flex",
     flexWrap: "wrap",
