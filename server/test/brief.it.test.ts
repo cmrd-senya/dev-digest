@@ -204,6 +204,22 @@ d('PR Brief /pulls/:id/brief (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('a model timeout → 502 with a timeout message in time, row unchanged, next POST works (SPEC-05 AC-32, AC-33)', async () => {
+    const before = await briefRow(prId);
+    expect(before).toBeDefined();
+    const llm = new MockLLMProvider('openai', { structured: OUTPUT, hang: 'until-abort', hangCalls: 1 });
+    const app = await appWith(llm, { deadlines: { briefTimeoutMs: 200 } });
+    const t0 = Date.now();
+    const res = await app.inject({ method: 'POST', url: `/pulls/${prId}/brief` });
+    expect(Date.now() - t0).toBeLessThan(200 + 5_000);
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toMatchObject({ error: { code: 'external_service_error', message: expect.stringMatching(/timed out/) } });
+    expect(await briefRow(prId)).toEqual(before);
+    const again = await app.inject({ method: 'POST', url: `/pulls/${prId}/brief` });
+    expect(again.statusCode).toBe(200);
+    await app.close();
+  });
+
   it('concurrent POSTs for one PR → one 409 brief_in_progress (AC-10)', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

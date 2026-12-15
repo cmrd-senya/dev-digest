@@ -1,6 +1,6 @@
 # LLM call deadlines: implementation plan
 
-Status: draft · Spec: [`spec.md`](./spec.md) (SPEC-05, Status `draft`, planned at the user's explicit request) · Execution: single agent
+Status: implemented (pending verification) · Spec: [`spec.md`](./spec.md) (SPEC-05, Status `draft`, planned at the user's explicit request) · Execution: single agent
 
 > **Revision 2026-12-15.** Follows the spec Changelog of 2026-12-15.
 > - `OpenRouterProvider` switches to streaming with an idle timeout (60 s idle, 120 s to first token, 900 s per attempt).
@@ -339,6 +339,8 @@ accepted the defaults for the revised spec (Q12–Q14).
 
 **Checkpoint:** `cd reviewer-core && npm run typecheck && npm test`, then `cd server && pnpm typecheck`.
 
+- [x] Progress: 2026-12-15, done. Checkpoint green: reviewer-core typecheck + `npm test` (7 files, 70 tests), server `pnpm typecheck`.
+
 ### Phase 2: server providers (per-attempt deadline, no streaming)
 
 1. **`server/src/adapters/llm/openai.ts`** (AC-2, AC-3, AC-5…AC-13, AC-16):
@@ -378,6 +380,8 @@ accepted the defaults for the revised spec (Q12–Q14).
    Anthropic fixture body: `{ id, type: 'message', role: 'assistant', content: [{ type: 'tool_use', id, name, input }], stop_reason, usage: { input_tokens, output_tokens } }`.
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts'`
+
+- [x] Progress: 2026-12-15, done. Checkpoint green: server `pnpm typecheck`, unit suite 38 files / 408 tests (new `test/llm-deadlines.test.ts`, 15 tests).
 
 ### Phase 3: run executor, cancel, persistence guard
 
@@ -476,6 +480,8 @@ accepted the defaults for the revised spec (Q12–Q14).
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts' && pnpm exec vitest run .it.test`.
 Docker must be running: integration tests skip themselves without it, so a green run without Docker does not count.
 
+- [x] Progress: 2026-12-15, done. Checkpoint green with Docker: server `pnpm typecheck`, unit 38 files / 408 tests, integration 14 files / 84 tests (new `test/run-deadlines.it.test.ts`, 6 tests).
+
 ### Phase 4: PR Brief, Conventions, docs
 
 1. **`server/src/modules/brief/service.ts`** (AC-31, AC-32, AC-33, Q6b/c):
@@ -518,6 +524,8 @@ Docker must be running: integration tests skip themselves without it, so a green
 
 **Checkpoint:** `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts' && pnpm exec vitest run .it.test`,
 then `cd reviewer-core && npm run typecheck && npm test`.
+
+- [x] Progress: 2026-12-15, done. Checkpoint green with Docker: server `pnpm typecheck`, unit 38 files / 411 tests, integration 14 files / 85 tests; reviewer-core typecheck + 7 files / 70 tests. Docs updated.
 
 ## Requirement coverage
 

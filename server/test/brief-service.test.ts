@@ -1,3 +1,4 @@
+import { BRIEF_MAX_TOKENS } from '../src/modules/brief/constants.js';
 import { describe, it, expect } from 'vitest';
 import type { BlastRadiusReport, BriefModelOutput, ChatMessage, PrBriefRecord, StructuredRequest } from '@devdigest/shared';
 import { MockLLMProvider } from '../src/adapters/mocks.js';
@@ -104,6 +105,7 @@ interface SetupOpts {
   llm?: MockLLMProvider;
   llmError?: Error;
   tokenizer?: { count(text: string): number };
+  timeoutMs?: number;
 }
 
 function setup(opts: SetupOpts = {}) {
@@ -149,6 +151,7 @@ function setup(opts: SetupOpts = {}) {
       return llm;
     },
     now: () => new Date('2026-12-13T10:00:00.000Z'),
+    ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
   };
   if (opts.pull) {
     const base = store.findPull.bind(store);
@@ -175,6 +178,34 @@ describe('BriefService.generate', () => {
     expect(req.maxTokens).toBe(1500);
     expect(req.timeoutMs).toBe(60000);
     expect(req.model).toBe('gpt-brief-test');
+  });
+
+  it('passes an overall signal with the same limit (SPEC-05 AC-31)', async () => {
+    const { service, llm, log } = setup();
+    let abortedAtCall: boolean | undefined;
+    const orig = llm.completeStructured.bind(llm);
+    llm.completeStructured = (async (req: StructuredRequest<unknown>) => {
+      abortedAtCall = req.signal?.aborted;
+      return orig(req);
+    }) as typeof llm.completeStructured;
+    await service.generate(WS, PR, log);
+    const req = structuredCalls(llm)[0]!.req as StructuredRequest<unknown>;
+    expect(req.signal).toBeInstanceOf(AbortSignal);
+    expect(abortedAtCall).toBe(false);
+    expect(req.timeoutMs).toBe(60000);
+    expect(req.maxTokens).toBe(BRIEF_MAX_TOKENS);
+  });
+
+  it('a model timeout → 502 with a timeout message, nothing saved, no 409 afterwards (SPEC-05 AC-32, AC-33)', async () => {
+    const llm = new MockLLMProvider('openai', { structured: OUTPUT, hang: 'until-abort', hangCalls: 1 });
+    const { service, store, log } = setup({ llm, timeoutMs: 150 });
+    await expect(service.generate(WS, PR, log)).rejects.toMatchObject({
+      code: 'external_service_error',
+      statusCode: 502,
+      message: 'Brief generation failed: Model call timed out after 1 s',
+    });
+    expect(store.saves).toBe(0);
+    await expect(service.generate(WS, PR, log)).resolves.toMatchObject({ stale: false });
   });
 
   it('stores and returns a record with head_sha, generated_at, model (AC-5, AC-6)', async () => {

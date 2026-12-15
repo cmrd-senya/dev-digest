@@ -63,6 +63,16 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Test-only LLM deadline overrides (SPEC-05); each defaults to its module constant. */
+  deadlines?: DeadlineOverrides;
+}
+
+/** Test-only LLM deadline overrides (SPEC-05). Not an env var or a UI setting. */
+export interface DeadlineOverrides {
+  reviewStreamTimeoutMs?: number;
+  reviewLlmTimeoutMs?: number;
+  agentModelDeadlineMs?: number;
+  briefTimeoutMs?: number;
 }
 
 export class Container {
@@ -100,6 +110,11 @@ export class Container {
     this.auth = overrides.auth ?? new LocalNoAuthProvider(db);
     this.runBus = runBus;
     this.jobs = new JobRunner(db);
+  }
+
+  /** Test-only LLM deadline overrides (SPEC-05); `{}` in production. */
+  get deadlines(): DeadlineOverrides {
+    return this.overrides.deadlines ?? {};
   }
 
   get git(): GitClient {
@@ -170,6 +185,7 @@ export class Container {
       tokenizer: { count: (text) => this.tokenizer.count(text) },
       resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'risk_brief'),
       llm: (provider) => this.llm(provider),
+      ...(this.deadlines.briefTimeoutMs ? { timeoutMs: this.deadlines.briefTimeoutMs } : {}),
     }));
   }
 

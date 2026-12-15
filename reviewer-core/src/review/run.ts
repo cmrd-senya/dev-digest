@@ -30,6 +30,8 @@ import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 export const DEFAULT_MAP_THRESHOLD_LINES = 400;
 /** Default structured-output reprompt retries (matches REVIEW_MAX_RETRIES). */
 export const DEFAULT_REVIEW_MAX_RETRIES = 2;
+/** Default `max_tokens` of every review call (SPEC-05 AC-14). */
+export const DEFAULT_REVIEW_MAX_TOKENS = 8_192;
 
 export type ReviewStrategy = 'auto' | 'single-pass' | 'map-reduce';
 export type ReviewMode = 'single-pass' | 'map-reduce';
@@ -90,6 +92,19 @@ export interface ReviewInput {
    * type, e.g. the server's RunCancelledError); the engine stays agnostic.
    */
   checkCancelled?: () => void;
+  /** `max_tokens` of each model call (default `DEFAULT_REVIEW_MAX_TOKENS`). */
+  maxTokens?: number;
+  /**
+   * Bound of ONE HTTP attempt of each model call, ms; passed through unchanged to
+   * `completeStructured`. Provider default when absent.
+   */
+  timeoutMs?: number;
+  /**
+   * Caller's overall bound (deadline, cancel). Passed to every model call; when it
+   * is aborted before a chunk, the review rejects with `signal.reason` without
+   * calling the model.
+   */
+  signal?: AbortSignal;
 }
 
 export interface ReviewOutcome {
@@ -162,6 +177,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   for (const chunk of chunks) {
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
     input.checkCancelled?.();
+    input.signal?.throwIfAborted();
     // 'map:' prefix only for the map-reduce path (one call per file). In
     // single-pass there is exactly one chunk (the whole diff) — don't mislabel it.
     emit(
@@ -177,6 +193,9 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       schemaName: 'Review',
       messages: a.messages,
       maxRetries,
+      maxTokens: input.maxTokens ?? DEFAULT_REVIEW_MAX_TOKENS,
+      ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+      ...(input.signal ? { signal: input.signal } : {}),
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     });
     tokensIn += res.tokensIn;

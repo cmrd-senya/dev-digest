@@ -42,6 +42,7 @@ export {
   reviewPullRequest,
   DEFAULT_MAP_THRESHOLD_LINES,
   DEFAULT_REVIEW_MAX_RETRIES,
+  DEFAULT_REVIEW_MAX_TOKENS,
   type ReviewInput,
   type ReviewOutcome,
   type ReviewEvent,
@@ -59,4 +60,24 @@ export {
 
 // The single OpenAI-compatible structured provider (OpenRouter), shared by the
 // CI runner and the server's openrouter path. Owns session grouping + guards.
-export { OpenRouterProvider, type OpenRouterProviderOptions } from './llm/openrouter.js';
+export {
+  OpenRouterProvider,
+  DEFAULT_IDLE_TIMEOUT_MS,
+  DEFAULT_FIRST_TOKEN_TIMEOUT_MS,
+  type OpenRouterProviderOptions,
+} from './llm/openrouter.js';
+
+// LLM call deadlines (SPEC-05): attempt deadline, one transport-retry layer, timeout error.
+export {
+  LIST_MODELS_TIMEOUT_MS,
+  DEFAULT_TRANSPORT_RETRIES,
+  wholeSeconds,
+  LlmTimeoutError,
+  isLlmTimeout,
+  truncationSuffix,
+  isTransportRetryable,
+  sdkRequestOptions,
+  callWithDeadline,
+  type LlmTimeoutKind,
+  type CallWithDeadlineOptions,
+} from './llm/deadline.js';

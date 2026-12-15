@@ -1,12 +1,26 @@
-import type { Container } from '../../platform/container.js';
+import type { Container, DeadlineOverrides } from '../../platform/container.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers, renderSkill } from '@devdigest/reviewer-core';
+import {
+  reviewPullRequest,
+  countBlockers,
+  renderSkill,
+  wholeSeconds,
+  DEFAULT_IDLE_TIMEOUT_MS,
+  DEFAULT_FIRST_TOKEN_TIMEOUT_MS,
+} from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
-import { ENRICHMENT_TIMEOUT_MS, REVIEW_STRATEGY } from './constants.js';
-import { taskLine, withTimeout } from './helpers.js';
+import {
+  AGENT_MODEL_DEADLINE_MS,
+  ENRICHMENT_TIMEOUT_MS,
+  REVIEW_LLM_TIMEOUT_MS,
+  REVIEW_MAX_TOKENS,
+  REVIEW_STREAM_TIMEOUT_MS,
+  REVIEW_STRATEGY,
+} from './constants.js';
+import { raceAbort, taskLine, withTimeout } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 
 /** One run's Project context, as `container.context.buildRunSpecs` returns it. */
@@ -17,6 +31,14 @@ export class RunCancelledError extends Error {
   constructor() {
     super('Run cancelled');
     this.name = 'RunCancelledError';
+  }
+}
+
+/** The agent's model step ran past AGENT_MODEL_DEADLINE_MS (SPEC-05 AC-22). */
+export class AgentDeadlineError extends Error {
+  constructor(readonly deadlineMs: number) {
+    super(`Agent run exceeded the ${wholeSeconds(deadlineMs)} s model deadline`);
+    this.name = 'AgentDeadlineError';
   }
 }
 
@@ -48,7 +70,37 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
-  ) {}
+    deadlines: DeadlineOverrides = {},
+  ) {
+    this.streamTimeoutMs = deadlines.reviewStreamTimeoutMs ?? REVIEW_STREAM_TIMEOUT_MS;
+    this.llmTimeoutMs = deadlines.reviewLlmTimeoutMs ?? REVIEW_LLM_TIMEOUT_MS;
+    this.agentDeadlineMs = deadlines.agentModelDeadlineMs ?? AGENT_MODEL_DEADLINE_MS;
+  }
+
+  /** Attempt bound of an OpenRouter (streamed) review call. */
+  private readonly streamTimeoutMs: number;
+  /** Attempt bound of an OpenAI / Anthropic review call. */
+  private readonly llmTimeoutMs: number;
+  /** Overall bound of one agent's model step. */
+  private readonly agentDeadlineMs: number;
+
+  /** Per-provider review attempt bound and the Live Log line naming the limits (AC-19, AC-20). */
+  private modelLimits(provider: string): { timeoutMs: number; line: string } {
+    const agent = `${wholeSeconds(this.agentDeadlineMs)} s per agent`;
+    if (provider === 'openrouter') {
+      return {
+        timeoutMs: this.streamTimeoutMs,
+        line:
+          `Model limits: streaming, ${wholeSeconds(DEFAULT_IDLE_TIMEOUT_MS)} s idle ` +
+          `(${wholeSeconds(DEFAULT_FIRST_TOKEN_TIMEOUT_MS)} s to first token), ` +
+          `${wholeSeconds(this.streamTimeoutMs)} s per call, ${agent}`,
+      };
+    }
+    return {
+      timeoutMs: this.llmTimeoutMs,
+      line: `Model limits: ${wholeSeconds(this.llmTimeoutMs)} s per call, ${agent}`,
+    };
+  }
 
   /**
    * Background execution of the queued agent runs (NOT awaited by the route).
@@ -160,6 +212,12 @@ export class ReviewRunExecutor {
     // failure still records what was read / missing (spec AC-43, plan D14).
     let projectCtx: RunSpecs | undefined;
 
+    // One signal per run for the model step: aborted by Cancel (RunCancelledError)
+    // or by the agent deadline (AgentDeadlineError). SPEC-05 AC-19, AC-28.
+    const ctl = new AbortController();
+    const offCancel = this.container.runBus.onCancel(runId, () => ctl.abort(new RunCancelledError()));
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
       // key is missing — caught below and persisted as a failed run.)
@@ -229,7 +287,15 @@ export class ReviewRunExecutor {
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
       // above, and persistence + observability below.
-      const outcome = await reviewPullRequest({
+      const limits = this.modelLimits(agent.provider);
+      runLog.info(limits.line);
+      deadline = setTimeout(
+        () => ctl.abort(new AgentDeadlineError(this.agentDeadlineMs)),
+        this.agentDeadlineMs,
+      );
+      // raceAbort: stop waiting at the deadline / cancel even if the provider
+      // ignores the signal (AC-23); its late result is dropped (AC-24).
+      const outcome = await raceAbort(reviewPullRequest({
         systemPrompt: agent.systemPrompt,
         model: agent.model,
         diff,
@@ -250,11 +316,20 @@ export class ReviewRunExecutor {
         ...(pull.body ? { prDescription: pull.body } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
-        onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
+        maxTokens: REVIEW_MAX_TOKENS,
+        timeoutMs: limits.timeoutMs,
+        signal: ctl.signal,
+        // Events of a call we already gave up on are dropped (AC-24).
+        onEvent: (e) => {
+          if (!ctl.signal.aborted) runLog.event(e.kind, e.msg, e.data);
+        },
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
         },
-      });
+      }), ctl.signal);
+      clearTimeout(deadline);
+      // Aborted while the result was arriving: do not persist it (AC-24, AC-30).
+      if (ctl.signal.aborted) throw ctl.signal.reason;
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
 
       const keptFindings = outcome.review.findings;
@@ -346,9 +421,11 @@ export class ReviewRunExecutor {
     } catch (err) {
       // Failure/cancel: persist status + the error text + the log-so-far so the
       // run (and WHY it failed) is visible on the UI after a reload.
-      const cancelled = err instanceof RunCancelledError;
+      // The run signal's reason wins: the provider may reject with its own abort error.
+      const cause: unknown = ctl.signal.aborted ? ctl.signal.reason : err;
+      const cancelled = cause instanceof RunCancelledError;
       const status = cancelled ? 'cancelled' : 'failed';
-      const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
+      const msg = cancelled ? 'Cancelled by user' : (cause as Error).message;
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
       await this.repo
         .completeAgentRun(runId, {
@@ -366,7 +443,10 @@ export class ReviewRunExecutor {
         .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, projectCtx))
         .catch(() => undefined);
       this.container.runBus.complete(runId);
-      throw err;
+      throw cause;
+    } finally {
+      clearTimeout(deadline);
+      offCancel();
     }
   }
 
