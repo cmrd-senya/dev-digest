@@ -44,7 +44,7 @@ export interface BlastLog {
 }
 
 /**
- * Blast Radius (docs/features/blast-radius/spec.md). Reads the ready repo-intel
+ * Blast Radius (specs/blast-radius/spec.md). Reads the ready repo-intel
  * index through one facade call and maps it into the contract. No parsing, no
  * model call.
  */

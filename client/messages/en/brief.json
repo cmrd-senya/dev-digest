@@ -2,7 +2,7 @@
   "block": {
     "intent": "Intent",
     "blast": "Blast radius",
-    "risks": "Risks",
+    "risks": "Risk areas",
     "history": "PR history"
   },
   "noRisks": "No notable risks flagged.",
@@ -15,5 +15,53 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
-  }
+  },
+  "title": "PR Brief",
+  "empty": {
+    "title": "No brief yet",
+    "body": "Generate a short brief: what this PR does, where the risks are and which files to read first. One model call."
+  },
+  "generate": "Generate brief",
+  "refresh": "Refresh brief",
+  "retry": "Retry",
+  "generating": "Generating brief…",
+  "generated": "generated {time} · {model}",
+  "generateError": "Could not generate the brief: {message}",
+  "loadError": "Could not load the brief",
+  "missing": {
+    "label": "Generated without: {sources}",
+    "intent": "Intent",
+    "smart_diff": "Smart Diff",
+    "linked_issue": "Linked issue",
+    "blast": "Blast radius",
+    "review_findings": "Review findings",
+    "project_context": "Project context"
+  },
+  "intent": {
+    "inScope": "In scope",
+    "outOfScope": "Out of scope"
+  },
+  "risks": {
+    "severity": {
+      "high": "High severity",
+      "medium": "Medium severity",
+      "low": "Low severity"
+    },
+    "openFile": "Open {file} in Files changed",
+    "expand": "Show details for {title}"
+  },
+  "focus": {
+    "title": "Review focus — read these first",
+    "count": "{count, plural, one {# item} other {# items}}",
+    "empty": "Nothing specific to read first",
+    "openDiff": "Open {file} in Files changed",
+    "openGithub": "Open {file} on GitHub (new tab)"
+  },
+  "stale": {
+    "badge": "Generated for {sha}, PR has new commits",
+    "regenerate": "Regenerate"
+  },
+  "dropped": "{count, plural, one {# item removed} other {# items removed}}: file not in this PR",
+  "usage": "{cost} · {tokens} tokens",
+  "fileNotInDiff": "File not in this PR's diff"
 }

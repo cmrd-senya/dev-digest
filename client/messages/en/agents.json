@@ -48,7 +48,8 @@
       "skills": "Skills",
       "evals": "Evals",
       "stats": "Stats",
-      "ci": "CI"
+      "ci": "CI",
+      "context": "Context"
     }
   },
   "config": {
@@ -104,5 +105,11 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "context": {
+    "title": "Project context",
+    "selectRepo": "Select a repo in the sidebar to attach its documents.",
+    "mapReduceWarning": "This agent uses map-reduce: the Project context block is sent with every per-file call, so its tokens are paid once per file.",
+    "loadError": "Couldn’t load the project context"
   }
 }

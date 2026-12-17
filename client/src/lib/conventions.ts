@@ -1,5 +1,5 @@
 /* conventions.ts — runtime constants for the Conventions page
-   (docs/features/conventions-extractor/spec.md). Mirrors the contract; the client
+   (specs/conventions-extractor/spec.md). Mirrors the contract; the client
    bundles no runtime code from `@devdigest/shared`, only types. */
 import type { ConventionStatus } from "@devdigest/shared";
 

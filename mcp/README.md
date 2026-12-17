@@ -3,7 +3,7 @@
 Local stdio MCP server that lets a coding agent (Claude Code or any MCP client)
 use DevDigest: list reviewer agents, review a pull request, read findings and the
 repo's conventions. It is a thin adapter over the DevDigest API; the API must be
-running (`./scripts/dev.sh`). Spec: [`../docs/features/devdigest-mcp/spec.md`](../docs/features/devdigest-mcp/spec.md).
+running (`./scripts/dev.sh`). Spec: [`../specs/devdigest-mcp/spec.md`](../specs/devdigest-mcp/spec.md).
 
 ## Tools
 

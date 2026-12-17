@@ -16,6 +16,6 @@ reviewed them. Written by the `engineering-insights` skill.
 ## Recurring Errors & Fixes
 
 ## Session Notes
-- 2026-12-06: Skills: `renderSkill` + `SKILLS_HEADING` exported; skills moved from the user message to the system message. Spec: `docs/features/skills/`.
+- 2026-12-06: Skills: `renderSkill` + `SKILLS_HEADING` exported; skills moved from the user message to the system message. Spec: `specs/skills/`.
 
 ## Open Questions

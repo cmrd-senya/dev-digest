@@ -2,7 +2,7 @@
  * PR list FINDINGS column: pick the latest review of each agent on a PR and sum
  * their findings per severity, plus a capped preview for the hover card.
  * Pure functions; the route feeds them rows from two queries (no N+1).
- * Spec: docs/features/pr-findings-column/spec.md
+ * Spec: specs/pr-findings-column/spec.md
  */
 import type { PrFindingPreview, PrFindingsSummary, Severity } from '@devdigest/shared';
 

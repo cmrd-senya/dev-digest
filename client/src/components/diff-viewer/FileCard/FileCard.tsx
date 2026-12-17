@@ -30,11 +30,42 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  focused,
+  focusLine,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  /** Opened from a Review focus link: expand and scroll into view (AC-72). */
+  focused?: boolean;
+  /** New-side line to scroll to (AC-73). */
+  focusLine?: number | null;
+}) {
   const t = useTranslations("shell");
+  const ref = React.useRef<HTMLDivElement>(null);
   const [open, setOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+
+  // Re-open when targeted again (also with a different line after a collapse).
+  React.useEffect(() => {
+    if (focused) setOpen(true);
+  }, [focused, focusLine]);
+
+  // Scroll only once the card is open and its body has rendered.
+  React.useEffect(() => {
+    if (!focused || !open) return;
+    const scrollToTarget = () => {
+      const row =
+        focusLine != null ? ref.current?.querySelector<HTMLElement>(`[data-new-line="${focusLine}"]`) : null;
+      if (row) row.scrollIntoView({ block: "center" });
+      else ref.current?.scrollIntoView({ block: "start" });
+    };
+    const id = requestAnimationFrame(scrollToTarget);
+    return () => cancelAnimationFrame(id);
+  }, [focused, focusLine, open]);
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -53,7 +84,7 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div ref={ref} style={s.fileCard}>
       <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
@@ -85,6 +116,7 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                highlighted={focusLine != null && ln.newNo === focusLine}
               />
             ))
           )}

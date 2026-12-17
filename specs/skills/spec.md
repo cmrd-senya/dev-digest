@@ -20,7 +20,7 @@ What ships:
 | S5 | Agent editor → **Skills** tab | All workspace skills; checkbox = linked; drag to reorder linked skills |
 | S6 | Agent card | "N skills" badge, counted from `agent_skills` |
 | S7 | Review run | Enabled linked skills are rendered into the system message; the trace shows the skills block and its token count |
-| S8 | Seed | Test Quality Reviewer agent + 3 linked skills (the 4th is imported by hand from `docs/features/skills/examples/flaky-tests.md`) |
+| S8 | Seed | Test Quality Reviewer agent + 3 linked skills (the 4th is imported by hand from `specs/skills/examples/flaky-tests.md`) |
 
 Out of scope: the editor tabs Context (project docs per skill), Evals, Stats and Versions shown in the
 design, import from URL, community catalog, convention extraction

@@ -39,7 +39,7 @@ export interface UpdateSkill {
   enabled?: boolean;
 }
 
-/** Stored on the snapshot a body change creates (docs/features/skill-versions/spec.md). */
+/** Stored on the snapshot a body change creates (specs/skill-versions/spec.md). */
 export interface VersionMeta {
   note?: string | null;
   restoredFrom?: number | null;

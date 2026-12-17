@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { BlastRadius } from './brief.js';
 
 /**
- * Blast Radius API (docs/features/blast-radius/spec.md): `GET /pulls/:id/blast`.
+ * Blast Radius API (specs/blast-radius/spec.md): `GET /pulls/:id/blast`.
  * The brief's `BlastRadius` (changed_symbols / downstream / summary) plus the
  * counts, the PR-wide unions, the commit the line numbers refer to, and the
  * repo-intel degradation state, so the UI can tell "no callers" from

@@ -24,7 +24,7 @@ const RESULT: BlastResult = {
   degraded: false,
 };
 
-/** Blast Radius route (docs/features/blast-radius/spec.md R1). */
+/** Blast Radius route (specs/blast-radius/spec.md R1). */
 d('GET /pulls/:id/blast (Testcontainers pg)', () => {
   let pg: PgFixture;
   let prId: string;

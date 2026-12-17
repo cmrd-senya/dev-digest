@@ -1,7 +1,7 @@
 import { CATEGORY_MAX, MIN_SNIPPET_CHARS, RULE_MAX, SNIPPET_MAX_LINES } from './constants.js';
 
 /**
- * Pure helpers of the Conventions Extractor (docs/features/conventions-extractor/spec.md).
+ * Pure helpers of the Conventions Extractor (specs/conventions-extractor/spec.md).
  * No I/O: the service reads files and hands their text in.
  */
 

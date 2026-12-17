@@ -63,7 +63,7 @@ const EXTRACTION = {
   ],
 };
 
-/** Conventions Extractor (docs/features/conventions-extractor/spec.md). */
+/** Conventions Extractor (specs/conventions-extractor/spec.md). */
 d('conventions (Testcontainers pg)', () => {
   let pg: PgFixture;
   let workspaceId: string;

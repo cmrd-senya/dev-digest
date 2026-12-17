@@ -20,5 +20,58 @@
     "loadError": "Couldn’t load spec",
     "save": "Save",
     "saving": "Saving…"
+  },
+  "page": {
+    "crumbLab": "Skills Lab",
+    "crumbContext": "Project Context",
+    "headingPrefix": "Project Context · ",
+    "repoFallback": "this repo",
+    "subtitle": "Markdown documents in the repo clone. Attach them to agents and skills from their Context tab; this page is read-only.",
+    "refresh": "Refresh",
+    "truncated": "Showing first 2,000 files",
+    "footer": "{count, plural, one {# file} other {# files}} · ≈ {tokens, number} tokens",
+    "notClonedTitle": "Repo not cloned yet",
+    "notClonedBody": "Project Context reads documents from the local clone. Import or refresh the repo first.",
+    "noDocsTitle": "No Markdown documents found",
+    "noDocsBody": "No .md or .mdx files outside dependency and build folders.",
+    "loadError": "Couldn’t load the documents",
+    "missingNotice": "{count, plural, one {# missing attachment} other {# missing attachments}}",
+    "missingBody": "These attached paths are not in the repo any more. Detach them in the owner’s Context tab.",
+    "ownerAgent": "agent",
+    "ownerSkill": "skill",
+    "selectHint": "Select a document to preview it.",
+    "treeLabel": "Documents"
+  },
+  "preview": {
+    "tokens": "≈ {tokens, number} tokens",
+    "usedBy": "Used by {count, plural, one {# agent} other {# agents}}",
+    "notFound": "Document not found",
+    "notFoundBody": "It may have been deleted or renamed since the last sync.",
+    "loadError": "Couldn’t load the document"
+  },
+  "category": {
+    "specs": "specs",
+    "docs": "docs",
+    "insights": "insights",
+    "other": "other"
+  },
+  "attach": {
+    "count": "{attached} of {total} attached",
+    "filter": "Filter by path",
+    "checkbox": "Attach {path}",
+    "dragHandle": "Reorder {path}",
+    "preview": "Preview",
+    "previewOf": "Preview {path}",
+    "close": "Close",
+    "missing": "missing",
+    "missingTitle": "Not in the repo any more. Untick to detach.",
+    "tokens": "≈ {tokens, number} tokens",
+    "footer": "≈ {tokens, number} tokens to the prompt",
+    "noMatch": "No documents match the filter.",
+    "orderHint": "Attached documents reach the prompt in this order. Drag a row, or focus its handle and press ↑/↓.",
+    "fromSkills": "From skills",
+    "fromSkillsHint": "Inherited from linked, enabled skills. Detach them in the skill.",
+    "fromSkill": "from {skill}",
+    "noDocs": "No Markdown documents in this repo yet."
   }
 }

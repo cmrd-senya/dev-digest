@@ -1,5 +1,5 @@
 /* hooks/skills.ts — React Query hooks for the Skills page and the Agent
-   editor's Skills tab (docs/features/skills/spec.md). */
+   editor's Skills tab (specs/skills/spec.md). */
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,8 @@ function invalidateLinkCounts(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: skillKeys.all });
   void qc.invalidateQueries({ queryKey: ["agents"] });
   void qc.invalidateQueries({ queryKey: ["agent"] });
+  // Linked, enabled skills decide which Project Context docs agents inherit.
+  void qc.invalidateQueries({ queryKey: ["context"] });
 }
 
 export function useSkills() {
@@ -71,7 +73,7 @@ function onSkillSaved(qc: ReturnType<typeof useQueryClient>, data: SkillListItem
   void qc.invalidateQueries({ queryKey: ["agent-skills"] });
 }
 
-/** Body snapshots of a skill, newest first (docs/features/skill-versions/spec.md). */
+/** Body snapshots of a skill, newest first (specs/skill-versions/spec.md). */
 export function useSkillVersions(id: string) {
   return useQuery({
     queryKey: skillKeys.versions(id),

@@ -168,6 +168,7 @@ export function Gallery() {
           </FormField>
         </div>
         <Checkbox checked={check} onChange={setCheck} label="On new PR" />
+        <Checkbox checked disabled label="Disabled" />
       </Group>
 
       <Group title="Tabs / Dropdown / Overlays">

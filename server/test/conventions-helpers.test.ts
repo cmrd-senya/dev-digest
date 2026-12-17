@@ -11,7 +11,7 @@ import {
 } from '../src/modules/conventions/helpers.js';
 import { buildExtractionMessages } from '../src/modules/conventions/prompt.js';
 
-/** Conventions Extractor grounding gate (docs/features/conventions-extractor/spec.md R4, R5). */
+/** Conventions Extractor grounding gate (specs/conventions-extractor/spec.md R4, R5). */
 
 const FILE = [
   "import { NotFoundError } from '../errors.js';",

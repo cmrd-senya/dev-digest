@@ -66,7 +66,7 @@ export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
  * Response of `GET /runs/:id`: one agent run (status, usage, score, blockers)
  * plus the review it produced, if any. `review` is null while the run is
  * running and when it failed or was cancelled. Used by the devdigest-mcp
- * server (docs/features/devdigest-mcp); the web app does not read it, so the
+ * server (specs/devdigest-mcp); the web app does not read it, so the
  * client copy of this file does not carry it.
  */
 export const RunDetail = z.object({

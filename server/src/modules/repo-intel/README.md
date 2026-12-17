@@ -47,7 +47,7 @@ cap (`MAX_CALLERS_PER_SYMBOL`) and the degraded `reason` are applied here. Given
 PR's patches it lists only symbols the hunks touch (dropping a class whose changes all sit inside its touched methods) plus declarations the PR adds
 (`diff.ts`), and attributes endpoints/crons by walking references into the handler
 ranges stored in `file_facts.sites` (`blast-walk.ts`, `ENDPOINT_WALK_HOPS`). See
-[blast-radius spec R6](../../../../docs/features/blast-radius/spec.md).
+[blast-radius spec R6](../../../../specs/blast-radius/spec.md).
 
 In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
 wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a

@@ -2,7 +2,7 @@
 
 Conventions for the devdigest-mcp server. What it does and how to run it is in
 `README.md` in this folder; the code map is `docs/README.md`; the feature spec is
-[`../docs/features/devdigest-mcp/spec.md`](../docs/features/devdigest-mcp/spec.md).
+[`../specs/devdigest-mcp/spec.md`](../specs/devdigest-mcp/spec.md).
 
 ## Rules
 

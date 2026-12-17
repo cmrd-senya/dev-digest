@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "devdigest-mcp: local stdio MCP server over the DevDigest loopback API (list_agents, run_agent_on_pr, get_findings, get_conventions, get_blast_radius). Thin adapter: no DB, no secrets. Spec: docs/features/devdigest-mcp.",
+  "description": "devdigest-mcp: local stdio MCP server over the DevDigest loopback API (list_agents, run_agent_on_pr, get_findings, get_conventions, get_blast_radius). Thin adapter: no DB, no secrets. Spec: specs/devdigest-mcp.",
   "scripts": {
     "start": "tsx src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

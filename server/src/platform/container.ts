@@ -35,6 +35,12 @@ import { createConventionsService, type ConventionsService } from '../modules/co
 import { DrizzleConventionsRepository } from '../modules/conventions/repository.js';
 import { createBlastService, type BlastService } from '../modules/blast/index.js';
 import { DrizzleBlastRepository } from '../modules/blast/repository.js';
+import { createContextService, type ContextService } from '../modules/context/index.js';
+import { DrizzleContextRepository } from '../modules/context/repository.js';
+import { listDocFiles } from '../modules/context/walk.js';
+import { createBriefService, type BriefService } from '../modules/brief/index.js';
+import { DrizzleBriefRepository } from '../modules/brief/repository.js';
+import { EXCLUDED_DIRS } from '../modules/repo-intel/constants.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -80,6 +86,8 @@ export class Container {
   private _reviewRepo?: ReviewRepository;
   private _conventions?: ConventionsService;
   private _blast?: BlastService;
+  private _context?: ContextService;
+  private _brief?: BriefService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -129,6 +137,39 @@ export class Container {
         getBlastRadius: (repoId, files, patches) => this.repoIntel.getBlastRadius(repoId, files, patches),
         getIndexState: (repoId) => this.repoIntel.getIndexState(repoId),
       },
+    }));
+  }
+
+  /**
+   * Project Context: clone Markdown docs + per-repo attachments (specs/project-context).
+   * The tokenizer is read through the getter so `ContainerOverrides.tokenizer` applies.
+   */
+  get context(): ContextService {
+    return (this._context ??= createContextService({
+      store: new DrizzleContextRepository(this.db),
+      readFile: readContainedFile,
+      listFiles: listDocFiles,
+      excludedDirs: EXCLUDED_DIRS,
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
+    }));
+  }
+
+  /** PR Brief (specs/pr-brief): facts from other modules via the container, one model call. */
+  get brief(): BriefService {
+    return (this._brief ??= createBriefService({
+      store: new DrizzleBriefRepository(this.db),
+      reviews: {
+        prFiles: (prId) => this.reviewRepo.getPrFiles(prId),
+        intent: (prId) => this.reviewRepo.getIntent(prId),
+        reviewsForPull: (prId) => this.reviewRepo.reviewsForPull(prId),
+      },
+      blast: { forPull: (ws, id) => this.blast.forPull(ws, id) },
+      docs: { buildRepoDocs: (ws, repoId) => this.context.buildRepoDocs(ws, repoId) },
+      // The timeout is applied in the service.
+      issue: async (repo, n) => (await this.github()).getIssue(repo, n),
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'risk_brief'),
+      llm: (provider) => this.llm(provider),
     }));
   }
 

@@ -27,11 +27,15 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills"] --> SKILL["/skills/:id · /skills/new<br/>editor (config · preview · versions) · import"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id · /skills/new<br/>editor (config · preview · context · versions) · import"]
   SETTINGS["/settings/:section<br/>API keys · models"]
   CONV["/repos/:repoId/conventions<br/>extract · accept/reject · create skill"]
   CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH /conventions/:id · POST /skills"| API
+  CTX["/repos/:repoId/context<br/>Project Context (read-only tree + preview)"]
+  CTX -->|"GET /repos/:id/context · …/context/file"| API
+  AGENT -->|"GET|PUT /agents/:id/context?repo_id="| API
+  SKILL -->|"GET|PUT /skills/:id/context?repo_id="| API
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API

@@ -5,7 +5,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 
 /**
- * Blast Radius module (docs/features/blast-radius/spec.md).
+ * Blast Radius module (specs/blast-radius/spec.md).
  *   GET /pulls/:id/blast → BlastRadiusReport
  *
  * Read-only over the repo-intel index: no LLM call, no re-parse, so the global

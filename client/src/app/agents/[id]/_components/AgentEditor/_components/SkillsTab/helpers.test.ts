@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SkillListItem } from "@devdigest/shared";
-import { buildRows, linkedIds, moveBy, moveTo, toggleLink } from "./helpers";
+import { moveBy, moveTo, toggleLink } from "@/lib/reorder";
+import { buildRows, linkedIds } from "./helpers";
 
 const skill = (id: string, name: string, type: SkillListItem["type"] = "rubric"): SkillListItem => ({
   id,

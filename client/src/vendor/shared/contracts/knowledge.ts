@@ -146,7 +146,7 @@ export const SkillInput = z.object({
 });
 export type SkillInput = z.infer<typeof SkillInput>;
 
-/** Longest change note on a skill version (docs/features/skill-versions/spec.md R1.2). */
+/** Longest change note on a skill version (specs/skill-versions/spec.md R1.2). */
 export const SKILL_VERSION_NOTE_MAX = 200;
 
 /** Patch body for PUT /skills/:id. `version_note` is stored only when the body changes. */
@@ -203,7 +203,7 @@ export const CommunitySkill = z.object({
 export type CommunitySkill = z.infer<typeof CommunitySkill>;
 
 // ---- Conventions ----
-// docs/features/conventions-extractor/spec.md
+// specs/conventions-extractor/spec.md
 /** Review state of an extracted convention. `accepted` mirrors `status === 'accepted'`. */
 export const ConventionStatus = z.enum(['pending', 'accepted', 'rejected']);
 export type ConventionStatus = z.infer<typeof ConventionStatus>;

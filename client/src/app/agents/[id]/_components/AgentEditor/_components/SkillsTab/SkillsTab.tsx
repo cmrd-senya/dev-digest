@@ -1,5 +1,5 @@
 /* SkillsTab — attach workspace skills to the agent and order them. Checkbox =
-   linked (docs/features/skills/spec.md D1); drag a linked row, or focus its
+   linked (specs/skills/spec.md D1); drag a linked row, or focus its
    handle and press ↑/↓, to change the prompt order. Every change saves at once. */
 "use client";
 
@@ -10,7 +10,8 @@ import { Badge, Checkbox, EmptyState, ErrorState, Icon, Skeleton } from "@devdig
 import type { Agent } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type-badge/SkillTypeBadge";
 import { useAgentSkillLinks, useSetAgentSkills, useSkills } from "@/lib/hooks/skills";
-import { buildRows, linkedIds, moveBy, moveTo, toggleLink } from "./helpers";
+import { moveBy, moveTo, toggleLink } from "@/lib/reorder";
+import { buildRows, linkedIds } from "./helpers";
 import { s } from "./styles";
 
 export function SkillsTab({ agent }: { agent: Agent }) {

@@ -55,6 +55,10 @@ export interface MockLLMOptions {
   embedding?: number[];
   /** Cost (USD) reported per call; default 0.001. `null` = unknown model price. */
   costUsd?: number | null;
+  /** When set, completeStructured records the call and then throws this error. */
+  structuredError?: Error;
+  /** When set, completeStructured awaits it after recording the call (holds a call open). */
+  structuredGate?: Promise<void>;
 }
 
 export class MockLLMProvider implements LLMProvider {
@@ -90,6 +94,8 @@ export class MockLLMProvider implements LLMProvider {
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     this.calls.push({ method: 'completeStructured', req });
+    if (this.opts.structuredGate) await this.opts.structuredGate;
+    if (this.opts.structuredError) throw this.opts.structuredError;
     const fixture = this.opts.structuredBySchema?.[req.schemaName] ?? this.opts.structured ?? {};
     const parsed = (req.schema as z.ZodType<T>).safeParse(fixture);
     if (!parsed.success) {
@@ -127,6 +133,8 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** When set, getIssue throws it (no token, offline, 404). */
+  issueError?: Error;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -233,6 +241,7 @@ export class MockGitHubClient implements GitHubClient {
   }
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
+    if (this.opts.issueError) throw this.opts.issueError;
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
   }
 

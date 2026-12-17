@@ -10,7 +10,7 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
 - [`test-quality-reviewer.md`](./test-quality-reviewer.md) (generic on purpose: its checklists are
-  linked skills, see [`docs/features/skills`](../features/skills/spec.md))
+  linked skills, see [`specs/skills`](../features/skills/spec.md))
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -53,7 +53,7 @@ delimiter-wrapped (`prompt.ts:104-122`):
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks)
+## Project context       (untrusted: repo docs attached to the agent / its skills; each starts with `path:`; ≤20k tokens each, ≤50k total)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```

@@ -113,6 +113,7 @@ export const SmartDiff = z.object({
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
 // ---- Composed PR Brief (pr_brief.json) ----
+/** @deprecated legacy composed brief; not used by modules/brief (SPEC-04). */
 export const PrBrief = z.object({
   intent: Intent,
   blast: BlastRadius,
@@ -120,3 +121,74 @@ export const PrBrief = z.object({
   history: PrHistory,
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+// ---- PR Brief, SPEC-04 (specs/pr-brief/spec.md) ----
+// No `.max()` anywhere: strict json_schema modes reject it; the server caps lengths.
+
+/** One "read this first" item. `line` is null when it failed the hunk / caller check. */
+export const ReviewFocusItem = z.object({
+  file: z.string(),
+  line: z.number().int().nullable(),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+/** What the model returns in its one structured call (before grounding). */
+export const BriefModelOutput = z.object({
+  summary: z.string(),
+  risks: z.array(Risk),
+  review_focus: z.array(ReviewFocusItem),
+});
+export type BriefModelOutput = z.infer<typeof BriefModelOutput>;
+
+/** Input sources the brief may have been generated without. */
+export const BriefSource = z.enum([
+  'intent',
+  'smart_diff',
+  'linked_issue',
+  'blast',
+  'review_findings',
+  'project_context',
+]);
+export type BriefSource = z.infer<typeof BriefSource>;
+
+/** Tokens per prompt section, plus the total over the submitted messages. */
+export const BriefInputTokens = z.object({
+  system: z.number().int(),
+  title: z.number().int(),
+  body: z.number().int(),
+  linked_issue: z.number().int(),
+  files: z.number().int(),
+  blast: z.number().int(),
+  findings: z.number().int(),
+  docs: z.number().int(),
+  total: z.number().int(),
+});
+export type BriefInputTokens = z.infer<typeof BriefInputTokens>;
+
+/** The stored brief (`pr_brief.json`). `dropped`, `usage`, `input_tokens` are nullish for P1 rows. */
+export const PrBriefRecord = z.object({
+  version: z.literal(1),
+  head_sha: z.string(),
+  generated_at: z.string(),
+  model: z.string(),
+  summary: z.string(),
+  risks: z.array(Risk),
+  review_focus: z.array(ReviewFocusItem),
+  intent: Intent.nullable(),
+  missing_sources: z.array(BriefSource),
+  dropped: z.object({ risks: z.number().int(), review_focus: z.number().int() }).nullish(),
+  usage: z
+    .object({ tokens_in: z.number().int(), tokens_out: z.number().int(), cost_usd: z.number().nullable() })
+    .nullish(),
+  input_tokens: BriefInputTokens.nullish(),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;
+
+/** `GET` / `POST /pulls/:id/brief` response. */
+export const PrBriefResponse = z.object({
+  brief: PrBriefRecord.nullable(),
+  stale: z.boolean(),
+  current_head_sha: z.string(),
+});
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;

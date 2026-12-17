@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge, ErrorState, Icon, MonoLink, SectionLabel, Skeleton, type IconName } from "@devdigest/ui";
+import { Badge, ErrorState, Icon, MonoLink, Skeleton, type IconName } from "@devdigest/ui";
 import type { BlastRadiusReport, DownstreamImpact } from "@devdigest/shared";
 import { usePrBlast } from "@/lib/hooks/blast";
 import { callerHref, initiallyExpanded, symbolLabel, symbolsWithoutCallers, unattributedEndpoints } from "./helpers";
@@ -19,34 +19,35 @@ interface BlastRadiusProps {
   headSha: string;
 }
 
-/** Blast radius block on the PR Overview tab (docs/features/blast-radius/spec.md R4). */
+/** Blast radius block on the PR Overview tab (specs/blast-radius/spec.md R4). */
 export function BlastRadius({ prId, repoId, repoFullName, headSha }: BlastRadiusProps) {
   const t = useTranslations("blast");
   const { data, isLoading, isError, refetch } = usePrBlast(prId);
 
   return (
-    <section aria-label={t("title")}>
-      <SectionLabel icon="Target">{t("title")}</SectionLabel>
-      <div style={s.card}>
-        {isLoading && (
-          <>
-            <Skeleton height={18} width={360} />
-            <Skeleton height={80} />
-          </>
-        )}
-        {isError && <ErrorState title={t("error")} onRetry={() => refetch()} />}
-        {data && (
-          <BlastBody
-            // Remount after a refetch at a new commit so the default expansion is recomputed.
-            key={data.source_ref ?? ""}
-            report={data}
-            prId={prId}
-            repoId={repoId}
-            repoFullName={repoFullName}
-            linkRef={data.source_ref ?? headSha}
-          />
-        )}
-      </div>
+    <section aria-label={t("title")} style={s.card}>
+      <h3 style={s.cardTitle}>
+        <Icon.Target size={14} />
+        {t("title")}
+      </h3>
+      {isLoading && (
+        <>
+          <Skeleton height={18} width={360} />
+          <Skeleton height={80} />
+        </>
+      )}
+      {isError && <ErrorState title={t("error")} onRetry={() => refetch()} />}
+      {data && (
+        <BlastBody
+          // Remount after a refetch at a new commit so the default expansion is recomputed.
+          key={data.source_ref ?? ""}
+          report={data}
+          prId={prId}
+          repoId={repoId}
+          repoFullName={repoFullName}
+          linkRef={data.source_ref ?? headSha}
+        />
+      )}
     </section>
   );
 }

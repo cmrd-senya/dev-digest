@@ -277,13 +277,91 @@ export const PrCommentInput = z.object({
 export type PrCommentInput = z.infer<typeof PrCommentInput>;
 
 // ---- Project Context ----
+/** Document category, derived from the path (specs/project-context AC-3). */
+export const ContextCategory = z.enum(['specs', 'docs', 'insights', 'other']);
+export type ContextCategory = z.infer<typeof ContextCategory>;
+
 export const SpecFile = z.object({
   path: z.string(),
   content: z.string().nullish(),
   size: z.number().int().nullish(),
   updated_at: z.string().nullish(),
+  /** Token estimate of the content (container tokenizer). */
+  tokens: z.number().int().nullish(),
+  category: ContextCategory.nullish(),
+  /** Distinct agents that get this doc in this repo (direct or via an enabled skill). */
+  used_by_agents: z.number().int().nullish(),
+  used_by_agent_names: z.array(z.string()).nullish(),
 });
 export type SpecFile = z.infer<typeof SpecFile>;
+
+/** Most paths one agent or skill may attach per repo. */
+export const CONTEXT_MAX_ATTACHMENTS = 50;
+/** Longest accepted attachment path. */
+export const CONTEXT_MAX_PATH = 512;
+
+/**
+ * A repo-relative Markdown path (AC-32): not empty, at most 512 chars, not
+ * absolute (`/`, `\`, `C:`), no `..`, no NUL, ending in `.md` / `.mdx`.
+ */
+export const ContextPath = z
+  .string()
+  .min(1)
+  .max(CONTEXT_MAX_PATH)
+  .refine((p) => !/^[/\\]/.test(p) && !/^[a-zA-Z]:/.test(p), { message: 'Path must be repo-relative' })
+  .refine((p) => !p.includes('..'), { message: 'Path must not contain ..' })
+  .refine((p) => !p.includes('\0'), { message: 'Path must not contain a NUL byte' })
+  .refine((p) => /\.mdx?$/i.test(p), { message: 'Path must end in .md or .mdx' });
+
+/** An attachment of the repo whose path is not in the listed docs (AC-30). */
+export const ContextMissingAttachment = z.object({
+  path: z.string(),
+  owner_kind: z.enum(['agent', 'skill']),
+  owner_id: z.string(),
+  owner_name: z.string(),
+});
+export type ContextMissingAttachment = z.infer<typeof ContextMissingAttachment>;
+
+/** GET /repos/:id/context. `cloned: false` when the repo has no clone yet. */
+export const ContextDocList = z.object({
+  cloned: z.boolean(),
+  docs: z.array(SpecFile),
+  /** More than the listed cap matched; only the first ones by path are returned. */
+  truncated: z.boolean(),
+  total_tokens: z.number().int(),
+  missing: z.array(ContextMissingAttachment),
+});
+export type ContextDocList = z.infer<typeof ContextDocList>;
+
+/** One doc an agent inherits from a linked, enabled skill (AC-25). */
+export const ContextAttachment = z.object({
+  path: z.string(),
+  skill_id: z.string().nullish(),
+  skill_name: z.string().nullish(),
+});
+export type ContextAttachment = z.infer<typeof ContextAttachment>;
+
+/**
+ * GET|PUT /agents/:id/context and /skills/:id/context. `effective` is the
+ * deduped list that reaches the prompt (own first, then inherited). For a
+ * skill `inherited` is empty and `effective` equals `attached`.
+ */
+export const ContextAttachments = z.object({
+  repo_id: z.string(),
+  attached: z.array(z.string()),
+  inherited: z.array(ContextAttachment),
+  effective: z.array(z.string()),
+});
+export type ContextAttachments = z.infer<typeof ContextAttachments>;
+
+/** PUT body: the full ordered list of attached paths (AC-18, AC-32, AC-33). */
+export const ContextAttachmentsInput = z.object({
+  paths: z
+    .array(ContextPath)
+    .max(CONTEXT_MAX_ATTACHMENTS)
+    .refine((ps) => new Set(ps).size === ps.length, { message: 'Duplicate paths' }),
+});
+export type ContextAttachmentsInput = z.infer<typeof ContextAttachmentsInput>;
 
 export const IndexStatus = z.object({
   status: z.enum(['idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),

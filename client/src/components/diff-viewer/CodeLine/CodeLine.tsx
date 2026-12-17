@@ -14,11 +14,14 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  highlighted,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** The focused new-side line from `?line=` (AC-73). */
+  highlighted?: boolean;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -41,7 +44,10 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div
+        data-new-line={ln.newNo ?? undefined}
+        style={highlighted ? { ...lineRowFor(ln.kind), ...s.lineHighlight } : lineRowFor(ln.kind)}
+      >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button

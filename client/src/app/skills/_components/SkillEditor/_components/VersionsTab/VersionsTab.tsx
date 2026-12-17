@@ -1,4 +1,4 @@
-/* VersionsTab — the skill's body history (docs/features/skill-versions/spec.md):
+/* VersionsTab — the skill's body history (specs/skill-versions/spec.md):
    one row per snapshot, newest first; Diff against the current body and
    Restore (saved as a new version, history is never rewritten). */
 "use client";

@@ -9,7 +9,7 @@ import * as t from '../src/db/schema.js';
 import { RunDetail, type Review } from '@devdigest/shared';
 
 /**
- * GET /runs/:id (docs/features/devdigest-mcp, R4): one run + the review it
+ * GET /runs/:id (specs/devdigest-mcp, R4): one run + the review it
  * produced. The MCP server polls it to wait for a run and read its findings.
  */
 

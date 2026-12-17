@@ -5,7 +5,7 @@ import type { BlastCallerRow, IndexState } from '../src/modules/repo-intel/types
 import type { FactSite } from '../src/adapters/codeindex/extract.js';
 
 /**
- * repo-intel `getBlastRadius` facade fixes (docs/features/blast-radius/spec.md R3):
+ * repo-intel `getBlastRadius` facade fixes (specs/blast-radius/spec.md R3):
  * per-symbol caller cap, same-file references dropped, honest degraded reasons.
  * No Postgres: the repository is patched.
  */
