@@ -22,11 +22,36 @@ export class RunBus {
   private seq = new Map<string, number>();
   private completed = new Set<string>();
   private cancelled = new Set<string>();
+  private cancelListeners = new Map<string, Set<() => void>>();
 
   /** Request cancellation of an in-flight run. The runner checks `isCancelled`
-   *  at its next checkpoint (between map-reduce files) and stops. */
+   *  at its next checkpoint (between map-reduce files) and stops; `onCancel`
+   *  listeners (the executor's abort of the in-flight model call) fire now. */
   cancel(runId: string): void {
     this.cancelled.add(runId);
+    const listeners = this.cancelListeners.get(runId);
+    this.cancelListeners.delete(runId);
+    for (const l of listeners ?? []) l();
+  }
+
+  /**
+   * Run `listener` when the run is cancelled (synchronously if it already is).
+   * Returns an unsubscribe function.
+   */
+  onCancel(runId: string, listener: () => void): () => void {
+    if (this.cancelled.has(runId)) {
+      listener();
+      return () => undefined;
+    }
+    let set = this.cancelListeners.get(runId);
+    if (!set) {
+      set = new Set();
+      this.cancelListeners.set(runId, set);
+    }
+    set.add(listener);
+    return () => {
+      this.cancelListeners.get(runId)?.delete(listener);
+    };
   }
 
   /** Whether cancellation has been requested for a run. */
@@ -76,7 +101,8 @@ export class RunBus {
   complete(runId: string): void {
     const e = this.emitters.get(runId);
     this.completed.add(runId);
-    this.cancelled.delete(runId);
+    // The cancel flag is kept (SPEC-05): an executor still unwinding must see it.
+    this.cancelListeners.delete(runId);
     e?.emit('done');
     // Keep the buffer briefly available for late subscribers; clear emitter.
     this.emitters.delete(runId);

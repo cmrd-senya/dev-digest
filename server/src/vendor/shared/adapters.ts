@@ -37,7 +37,16 @@ export interface CompletionRequest {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /**
+   * Overall bound of ONE HTTP attempt (headers + whole body or stream), ms; each
+   * transport retry / schema-repair attempt gets a fresh one. Provider default when absent.
+   */
   timeoutMs?: number;
+  /**
+   * Caller's overall bound across all attempts; on abort the call rejects with
+   * `signal.reason` and no further request is sent.
+   */
+  signal?: AbortSignal;
 }
 
 export interface CompletionResult {
@@ -59,7 +68,16 @@ export interface StructuredRequest<T> {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /**
+   * Overall bound of ONE HTTP attempt (headers + whole body or stream), ms; each
+   * transport retry / schema-repair attempt gets a fresh one. Provider default when absent.
+   */
   timeoutMs?: number;
+  /**
+   * Caller's overall bound across all attempts; on abort the call rejects with
+   * `signal.reason` and no further request is sent.
+   */
+  signal?: AbortSignal;
   maxRetries?: number;
   /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce

@@ -184,7 +184,8 @@ export class ReviewRepository {
       /** Failure reason (status='failed') / cancellation note. Null clears it. */
       error?: string | null;
     },
-  ): Promise<void> {
+  ): Promise<boolean> {
+    // false = the row was no longer 'running' (cancelled / reaped) and was left as is.
     return runRepo.completeAgentRun(this.db, runId, values);
   }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LLMProvider, StructuredResult } from '@devdigest/shared';
 import { MockLLMProvider, MockGitClient } from '../../server/src/adapters/mocks.js';
-import { reviewPullRequest } from '../src/index.js';
+import { reviewPullRequest, DEFAULT_REVIEW_MAX_TOKENS } from '../src/index.js';
 
 /**
  * Engine-level test for reviewPullRequest (the core lifted out of the server's
@@ -134,5 +134,84 @@ describe('reviewPullRequest (engine)', () => {
     await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder, sessionId: 'sess-abc' });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
+  });
+
+  describe('deadlines pass-through (SPEC-05)', () => {
+    const TWO_FILES = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -1,1 +1,2 @@',
+      ' const a = 1;',
+      '+const b = 2;',
+      'diff --git a/src/b.ts b/src/b.ts',
+      '--- a/src/b.ts',
+      '+++ b/src/b.ts',
+      '@@ -1,1 +1,2 @@',
+      ' const c = 1;',
+      '+const d = 2;',
+    ].join('\n');
+    const clean = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
+    type Req = { maxTokens?: number; timeoutMs?: number; signal?: AbortSignal };
+    const strategies = ['single-pass', 'map-reduce'] as const;
+
+    for (const strategy of strategies) {
+      it(`${strategy}: maxTokens defaults to 8192 and can be overridden (AC-14)`, async () => {
+        const diff = await new MockGitClient({ diff: TWO_FILES }).diff();
+        const llm = new MockLLMProvider('openai', { structured: clean });
+        await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, strategy });
+        const n = strategy === 'map-reduce' ? 2 : 1;
+        expect(llm.calls).toHaveLength(n);
+        expect(llm.calls.every((c) => (c.req as Req).maxTokens === DEFAULT_REVIEW_MAX_TOKENS)).toBe(true);
+        expect(DEFAULT_REVIEW_MAX_TOKENS).toBe(8192);
+
+        const llm2 = new MockLLMProvider('openai', { structured: clean });
+        await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: llm2, strategy, maxTokens: 1234 });
+        expect(llm2.calls.every((c) => (c.req as Req).maxTokens === 1234)).toBe(true);
+      });
+
+      it(`${strategy}: timeoutMs and signal pass through by identity (AC-17)`, async () => {
+        const diff = await new MockGitClient({ diff: TWO_FILES }).diff();
+        const llm = new MockLLMProvider('openai', { structured: clean });
+        const signal = new AbortController().signal;
+        await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, strategy, timeoutMs: 4321, signal });
+        expect(llm.calls.length).toBeGreaterThan(0);
+        for (const c of llm.calls) {
+          expect((c.req as Req).timeoutMs).toBe(4321);
+          expect((c.req as Req).signal).toBe(signal);
+        }
+      });
+
+      it(`${strategy}: a pre-aborted signal makes no model call (AC-18)`, async () => {
+        const diff = await new MockGitClient({ diff: TWO_FILES }).diff();
+        const llm = new MockLLMProvider('openai', { structured: clean });
+        const reason = new Error('deadline');
+        await expect(
+          reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, strategy, signal: AbortSignal.abort(reason) }),
+        ).rejects.toBe(reason);
+        expect(llm.calls).toHaveLength(0);
+      });
+    }
+
+    it('map-reduce: aborting after the first chunk stops before the next call (AC-18)', async () => {
+      const diff = await new MockGitClient({ diff: TWO_FILES }).diff();
+      const llm = new MockLLMProvider('openai', { structured: clean });
+      const ctl = new AbortController();
+      const reason = new Error('cancel');
+      await expect(
+        reviewPullRequest({
+          systemPrompt: 's',
+          model: 'm',
+          diff,
+          llm,
+          strategy: 'map-reduce',
+          signal: ctl.signal,
+          onEvent: (e) => {
+            if (e.kind === 'result' && !ctl.signal.aborted) ctl.abort(reason);
+          },
+        }),
+      ).rejects.toBe(reason);
+      expect(llm.calls).toHaveLength(1);
+    });
   });
 });

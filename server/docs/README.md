@@ -34,6 +34,22 @@ loads the diff, gathers repo-intel context, calls `reviewPullRequest` from
 `@devdigest/reviewer-core` with the agent's LLM adapter, persists `reviews` +
 `findings` + run tokens/cost, and streams progress over `container.runBus` (SSE).
 
+**Model call limits (SPEC-05).** Before `reviewPullRequest`, `run-executor.ts` logs a
+`Model limits: …` line and picks the attempt bound by the agent's provider:
+`REVIEW_STREAM_TIMEOUT_MS` (900 s) for `openrouter`, `REVIEW_LLM_TIMEOUT_MS` (180 s)
+for `openai` / `anthropic` (`modules/reviews/constants.ts`). It also passes
+`maxTokens: REVIEW_MAX_TOKENS` and one `AbortController` signal per run, aborted by
+the agent deadline (`AGENT_MODEL_DEADLINE_MS`, 1 800 s → `AgentDeadlineError`) or by
+Cancel through `RunBus.onCancel` (→ `RunCancelledError`). `raceAbort` (reviews
+`helpers.ts`) stops waiting even if the provider ignores the signal; a late result
+and its events are dropped. `completeAgentRun` updates only rows still `running`
+(returns `false` otherwise), so a cancelled run is never overwritten, and
+`cancelRunIfRunning` writes `error: 'Cancelled by user'`. Tests shorten the limits
+with `ContainerOverrides.deadlines` (`container.deadlines`, also the brief's
+`timeoutMs`), never an env var. The OpenAI and Anthropic adapters
+(`adapters/llm/*.ts`) use `callWithDeadline` from `@devdigest/reviewer-core`: a real
+per-attempt abort of the HTTP request and the only retry layer (SDK `maxRetries: 0`).
+
 **PR list.** `GET /repos/:id/pulls` (pulls `routes.ts`) syncs PRs from GitHub when
 a token exists, then adds per-PR aggregates computed on read, each in one grouped
 query: latest `score`, `cost_usd` (sum of done runs), and `findings` (severity

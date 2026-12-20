@@ -13,6 +13,7 @@ import {
 } from '@devdigest/shared';
 import { AppError, ConfigError, ConflictError, ExternalServiceError, NotFoundError } from '../../platform/errors.js';
 import { withTimeout } from '../../platform/resilience.js';
+import { isLlmTimeout, wholeSeconds } from '@devdigest/reviewer-core';
 import {
   BRIEF_MAX_TOKENS,
   BRIEF_SCHEMA_NAME,
@@ -92,6 +93,8 @@ export interface BriefDeps {
   resolveModel(workspaceId: string): Promise<FeatureModelChoice>;
   llm(provider: FeatureModelChoice['provider']): Promise<LLMProvider>;
   now?: () => Date;
+  /** Test-only override of BRIEF_TIMEOUT_MS: attempt bound and overall bound of the call (SPEC-05). */
+  timeoutMs?: number;
 }
 
 export interface BriefLogger {
@@ -208,6 +211,10 @@ export class BriefService {
       entry.droppedSections = droppedSections;
 
       // AC-31 / AC-34: exactly one structured call.
+      // SPEC-05 AC-31: the same limit bounds one attempt (timeoutMs) and the whole
+      // call including retries (signal), so real providers end within it too.
+      const timeoutMs = this.deps.timeoutMs ?? BRIEF_TIMEOUT_MS;
+      const overall = AbortSignal.timeout(timeoutMs);
       let res: StructuredResult<BriefModelOutput>;
       try {
         res = await llm.completeStructured({
@@ -217,10 +224,17 @@ export class BriefService {
           messages,
           temperature: 0.2,
           maxTokens: BRIEF_MAX_TOKENS,
-          timeoutMs: BRIEF_TIMEOUT_MS,
+          timeoutMs,
+          signal: overall,
         });
       } catch (err) {
         if (err instanceof AppError) throw err;
+        // Q6b/c: still a 502 external_service_error, with a clear timeout message.
+        if (isLlmTimeout(err) || overall.aborted) {
+          throw new ExternalServiceError(
+            `Brief generation failed: Model call timed out after ${wholeSeconds(timeoutMs)} s`,
+          );
+        }
         throw new ExternalServiceError(`Brief generation failed: ${(err as Error)?.message ?? String(err)}`);
       }
       entry.tokensIn = res.tokensIn;

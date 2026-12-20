@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { MockLLMProvider } from '../src/adapters/mocks.js';
 import { ConventionsService } from '../src/modules/conventions/service.js';
 import { FakeConventionsStore } from './helpers/fake-conventions-store.js';
+import type { StructuredRequest } from '@devdigest/shared';
+import { LlmTimeoutError } from '@devdigest/reviewer-core';
+import { EXTRACT_TIMEOUT_MS } from '../src/modules/conventions/constants.js';
 
 /** Conventions use cases against in-memory ports (no Postgres, no filesystem). */
 
@@ -22,11 +25,14 @@ const GOOD = {
   confidence: 0.9,
 };
 
-function setup(opts: { samples?: string[]; candidates?: object[]; clonePath?: string | null } = {}) {
+function setup(
+  opts: { samples?: string[]; candidates?: object[]; clonePath?: string | null; structuredError?: Error } = {},
+) {
   const store = new FakeConventionsStore();
   store.repos.set('r1', { fullName: 'acme/app', clonePath: opts.clonePath === undefined ? '/clone' : opts.clonePath });
   const llm = new MockLLMProvider('openai', {
     structuredBySchema: { ConventionExtraction: { candidates: opts.candidates ?? [GOOD] } },
+    ...(opts.structuredError ? { structuredError: opts.structuredError } : {}),
   });
   const files: Record<string, string> = { 'src/users.ts': USERS, 'tsconfig.json': '{ "strict": true }' };
   const reads: string[] = [];
@@ -87,5 +93,12 @@ describe('ConventionsService.extract', () => {
     await expect(noSamples.service.extract(WS, 'r1')).rejects.toMatchObject({ code: 'conflict' });
     expect(noClone.llm.calls.length + noSamples.llm.calls.length).toBe(0);
     await expect(noClone.service.extract(WS, 'nope')).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('a model timeout fails the extraction with the timeout message (SPEC-05 AC-34)', async () => {
+    const { service, llm } = setup({ structuredError: new LlmTimeoutError(EXTRACT_TIMEOUT_MS) });
+    await expect(service.extract(WS, 'r1')).rejects.toThrow(/Model call timed out after 120 s/);
+    const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as StructuredRequest<unknown>;
+    expect(req.timeoutMs).toBe(120_000);
   });
 });

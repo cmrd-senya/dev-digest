@@ -35,12 +35,55 @@ message before the injection guard), `memory` (M7), `specs` (M5), `callers` — 
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+## Model call limits (SPEC-05)
+
+`ReviewInput` takes three optional fields that `reviewPullRequest` passes to every
+`completeStructured` call (single-pass and each map-reduce file):
+
+- `maxTokens`: `max_tokens` of each call, default `DEFAULT_REVIEW_MAX_TOKENS` (8 192).
+- `timeoutMs`: the bound of ONE HTTP attempt (headers plus the whole body or stream).
+  Each transport retry and each schema-repair attempt gets a fresh one. Absent means
+  the provider default.
+- `signal`: the caller's overall bound (agent deadline, cancel) across all attempts.
+  On abort the call rejects with `signal.reason` and sends no further request. An
+  aborted signal is also checked before each chunk.
+
+`src/llm/deadline.ts` holds the shared pieces, exported for the server's OpenAI and
+Anthropic adapters: `callWithDeadline` (fresh attempt deadline per request, at most
+1 + 2 requests, retries only 429 / 5xx / connection errors, never after a timeout or
+a caller abort), `sdkRequestOptions` (`signal`, SDK `timeout` = attempt + 1 s as a
+backstop, `maxRetries: 0`), `LlmTimeoutError` / `isLlmTimeout` (by `name`),
+`wholeSeconds`, `truncationSuffix` and `LIST_MODELS_TIMEOUT_MS` (15 s).
+
+`OpenRouterProvider` streams every attempt (`stream: true`,
+`stream_options.include_usage`) and joins `delta.content` into `raw`. Limits, first
+one wins:
+
+- idle: no content chunk for `idleTimeoutMs` (default `DEFAULT_IDLE_TIMEOUT_MS`,
+  60 s) → `Model stopped responding (no tokens for 60 s)`;
+- first token: no content chunk within `firstTokenTimeoutMs` of the attempt start
+  (default `DEFAULT_FIRST_TOKEN_TIMEOUT_MS`, 120 s), same message;
+- attempt: `req.timeoutMs`, else the constructor `timeoutMs`, else
+  `OpenRouterProvider.DEFAULT_TIMEOUT_MS` (900 s) → `Model call timed out after N s`;
+- `req.signal` → its reason.
+
+Only content and reasoning deltas reset the idle timer; keep-alive comments, role-only,
+empty and usage-only chunks do not. Transport errors are retried only before the first
+chunk. An in-stream `error` (or `finish_reason: 'error'`) fails with
+`OpenRouter stream error: <message>`, a stream without a `finish_reason` with
+`OpenRouter stream ended without a finish reason`; neither is retried or repaired.
+Usage and `usage.cost` come from the last chunk; without usage the tokens are 0 and
+`costUsd` is `null`. The constructor takes an optional `fetch` so tests run against
+`fakeLlmFetch` from `server/src/adapters/mocks.ts`.
+
 ## Public API
 
 Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
-`reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
+`reduce`, `DEFAULT_REVIEW_MAX_TOKENS`, `OpenRouterProvider` with
+`DEFAULT_IDLE_TIMEOUT_MS` / `DEFAULT_FIRST_TOKEN_TIMEOUT_MS`, and the deadline
+helpers listed above. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
 ## Testing

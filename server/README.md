@@ -138,6 +138,25 @@ What the reviewer actually sends to the model is assembled in
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.
 
+## LLM call deadlines (SPEC-05)
+
+Every LLM request has a deadline that really aborts the HTTP request, and there is one
+retry layer:
+
+- OpenAI and Anthropic adapters (`src/adapters/llm/`) wrap each request in
+  `callWithDeadline` from `@devdigest/reviewer-core`: a fresh attempt deadline
+  (`req.timeoutMs`, default 60 s) per HTTP request, the caller's `req.signal` linked
+  in, at most 3 requests on 429 / 5xx / connection errors, no retry after a timeout.
+  The SDKs run with `maxRetries: 0`; `platform/resilience.ts` `withRetry` /
+  `withTimeout` are no longer used by the LLM adapters. `listModels` has 15 s.
+- OpenRouter (`OpenRouterProvider` in `reviewer-core`) streams and also fails on
+  60 s without tokens (120 s before the first one).
+- Reviews: 900 s per OpenRouter attempt, 180 s per OpenAI / Anthropic attempt,
+  1 800 s per agent model step, `max_tokens` 8 192. PR Brief: 60 s for the whole call.
+
+The errors read `Model call timed out after N s` or
+`Model stopped responding (no tokens for N s)` and end the run `failed`.
+
 ## Testing
 
 The suite splits by filename — `*.it.test.ts` is DB-backed, everything else is
