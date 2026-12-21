@@ -12,12 +12,14 @@ import { s } from "./styles";
 /**
  * Risk areas card: icon by kind, color by severity, title and first file
  * (AC-58 … AC-60); a row expands to its explanation (AC-61) and the file opens
- * like a Review focus item (AC-76).
+ * like a Review focus item (AC-76). `embedded` drops the card frame when it
+ * sits inside another card.
  */
-export function RiskAreas({ risks, ctx }: { risks: Risk[]; ctx: FocusContext }) {
+export function RiskAreas({ risks, ctx, embedded }: { risks: Risk[]; ctx: FocusContext; embedded?: boolean }) {
   const t = useTranslations("brief");
+  // Embedded under the Intent card (SPEC-06 AC-72): no card of its own.
   return (
-    <section style={s.card} aria-label={t("block.risks")}>
+    <section style={embedded ? s.embedded : s.card} aria-label={t("block.risks")}>
       <h3 style={s.cardTitle}>
         <Icon.AlertTriangle size={14} />
         {t("block.risks")}

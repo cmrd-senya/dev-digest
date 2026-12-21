@@ -7,7 +7,8 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt } from '../prompt.js';
+import { assemblePrompt, type ReviewIntent } from '../prompt.js';
+import { applyScopeFilter } from './scope.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -75,6 +76,12 @@ export interface ReviewInput {
   prDescription?: string;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
+  /**
+   * Derived PR intent (SPEC-06 AC-54). Adds the intent section to every
+   * prompt (each map-reduce chunk too) and enables the scope filter after
+   * grounding when its confidence is high/medium. Undefined → unchanged review.
+   */
+  intent?: ReviewIntent;
   /** Override the structured-output retry budget. */
   maxRetries?: number;
   /** Override the map-reduce line threshold. */
@@ -112,7 +119,7 @@ export interface ReviewOutcome {
   review: Review;
   /** Human-readable grounding summary, e.g. "3/4 passed". */
   grounding: string;
-  /** Findings dropped by grounding, with reasons (for logs / "never go silent"). */
+  /** Findings dropped by grounding or by the scope filter, with reasons (for logs / "never go silent"). */
   dropped: { finding: Finding; reason: string }[];
   /** Which path ran. */
   mode: ReviewMode;
@@ -151,6 +158,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     repoMap: input.repoMap,
     prDescription: input.prDescription,
     task: input.task,
+    intent: input.intent,
   };
 
   // Whole-diff assembly is the trace default; overwritten below for single-pass.
@@ -220,13 +228,30 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   }
   emit('result', `Citation grounding: ${grounding}`);
 
-  // Score is derived from the findings that SURVIVED grounding (not the model's
-  // self-reported number, and not the pre-grounding set) so the score, the
-  // findings list, and the deterministic event always agree.
+  // Scope filter (SPEC-06) on the grounded set only. Without an intent it is
+  // inactive and silent, so the CI path is unchanged.
+  const scope = applyScopeFilter(ground.kept, { confidence: input.intent?.confidence });
+  if (input.intent) {
+    if (scope.active) {
+      for (const d of scope.dropped) {
+        emit('info', `scope filter dropped "${d.finding.title}"`);
+      }
+      emit(
+        'result',
+        `Scope filter: dropped ${scope.dropped.length}, kept ${scope.keptOutOfScope} out-of-scope signal(s)`,
+      );
+    } else {
+      emit('info', 'Scope filter: off (intent confidence low)');
+    }
+  }
+
+  // Score is derived from the findings that SURVIVED grounding and the scope
+  // filter (not the model's self-reported number, and not the pre-grounding
+  // set) so the score, the findings list, and the deterministic event agree.
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: scope.kept, score: scoreFromFindings(scope.kept) },
     grounding,
-    dropped: ground.dropped,
+    dropped: [...ground.dropped, ...scope.dropped],
     mode,
     assembly,
     chunks: chunks.map((c) => ({ label: c.label })),

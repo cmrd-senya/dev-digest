@@ -20,7 +20,8 @@ import {
   REVIEW_STREAM_TIMEOUT_MS,
   REVIEW_STRATEGY,
 } from './constants.js';
-import { raceAbort, taskLine, withTimeout } from './helpers.js';
+import { intentLogLines, raceAbort, taskLine, toReviewIntent, withTimeout, type IntentForReview } from './helpers.js';
+import type { ReviewIntent } from '@devdigest/reviewer-core';
 import { loadDiff } from './diff-loader.js';
 
 /** One run's Project context, as `container.context.buildRunSpecs` returns it. */
@@ -49,6 +50,8 @@ export type Logger = {
   error: (obj: unknown, msg?: string) => void;
   debug: (obj: unknown, msg?: string) => void;
 };
+
+const NOOP_LOGGER: Logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
 // A reduced "Review per file" — same schema as Review (the model returns a small
 // Review per file; we merge findings + take the worst verdict / mean score).
@@ -160,6 +163,17 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // Intent Layer (SPEC-06): derived once per executeRuns, before the first
+    // agent, and shared by every agent (AC-49, AC-50). forReview never throws;
+    // the catch only guards against the unexpected (AC-53).
+    const intentResult: IntentForReview = await runLog
+      .step('Deriving PR intent', () => this.container.intent.forReview(workspaceId, pull.id, logger ?? NOOP_LOGGER), {
+        kind: 'tool',
+      })
+      .catch((err: unknown) => ({ status: 'unavailable' as const, reason: (err as Error)?.message ?? String(err) }));
+    for (const l of intentLogLines(intentResult)) runLog.event(l.kind, l.msg);
+    const intent = intentResult.status === 'unavailable' ? undefined : toReviewIntent(intentResult.record);
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -167,7 +181,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
         logger?.info(
           {
             runId,
@@ -199,6 +213,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent?: ReviewIntent,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -314,6 +329,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Derived PR intent (SPEC-06): adds the intent section and the scope
+        // filter. Omitted when unavailable, so the prompt is unchanged.
+        ...(intent ? { intent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         maxTokens: REVIEW_MAX_TOKENS,
@@ -346,7 +364,11 @@ export class ReviewRunExecutor {
         score: outcome.review.score,
         model: agent.model,
       });
-      const findingRows = await this.repo.insertFindings(review.id, keptFindings);
+      // D13: without an intent a model-set `scope` is not stored (no badge).
+      const findingRows = await this.repo.insertFindings(
+        review.id,
+        intent ? keptFindings : keptFindings.map((f) => ({ ...f, scope: null })),
+      );
       runLog.result(`Persisted review ${review.id} with ${findingRows.length} finding(s)`);
 
       // Mark the commit this review ran against so the PR list can tell
@@ -566,6 +588,7 @@ export class ReviewRunExecutor {
         memory: null,
         specs: null,
         specs_tokens: null,
+        intent: null,
         user: '',
       },
       tool_calls: [],

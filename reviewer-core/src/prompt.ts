@@ -1,4 +1,4 @@
-import type { ChatMessage, PromptAssembly } from '@devdigest/shared';
+import type { ChatMessage, IntentConfidence, PromptAssembly } from '@devdigest/shared';
 
 /**
  * Prompt assembly + prompt-injection hardening.
@@ -51,6 +51,44 @@ export function renderSkill(skill: SkillText): string {
   return `### ${skill.name.trim()}\n${skill.description.trim()}\n\n${skill.body.trim()}`;
 }
 
+/**
+ * The derived PR intent as the review receives it (SPEC-06 AC-54): resolved
+ * strings plus the server-computed confidence. Untrusted: the summary and
+ * scope items come from a model that read the PR body.
+ */
+export interface ReviewIntent {
+  summary: string;
+  in_scope: string[];
+  out_of_scope: string[];
+  confidence: IntentConfidence;
+}
+
+/** Heading of the intent section in the user message (SPEC-06 AC-55). */
+export const INTENT_HEADING = '## PR intent (derived)';
+
+/** Trusted instruction placed after the intent block, outside `<untrusted>` (AC-56). */
+export const SCOPE_INSTRUCTION =
+  'Tag every finding with "scope": "in" when it concerns what this PR sets out to change ' +
+  'according to the PR intent above, "out" when it concerns code or behaviour outside that ' +
+  'intent. The tag never lowers severity: report every real defect at its true severity.';
+
+function bulletList(items: string[]): string {
+  return items.length > 0 ? items.map((i) => `- ${i}`).join('\n') : '- (none)';
+}
+
+/**
+ * Render the intent section: heading, the intent wrapped as untrusted data,
+ * then the trusted scope instruction (plan D15).
+ */
+export function renderIntent(intent: ReviewIntent): string {
+  const body =
+    `summary: ${intent.summary}\n` +
+    `confidence: ${intent.confidence}\n` +
+    `in scope:\n${bulletList(intent.in_scope)}\n` +
+    `out of scope:\n${bulletList(intent.out_of_scope)}`;
+  return `${INTENT_HEADING}\n${wrapUntrusted('intent', body)}\n${SCOPE_INSTRUCTION}`;
+}
+
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
 
@@ -88,6 +126,12 @@ export interface PromptParts {
    * undefined → section omitted.
    */
   prDescription?: string;
+  /**
+   * Derived PR intent (SPEC-06). Rendered as `## PR intent (derived)` right
+   * before `## Diff to review`, followed by the trusted scope-tag instruction.
+   * Undefined → section omitted and the prompt is unchanged (AC-57).
+   */
+  intent?: ReviewIntent;
   /** The unified diff / user task (untrusted content). */
   diff: string;
   /** Optional task framing line, e.g. "Review PR #482 '…'". */
@@ -146,6 +190,8 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
     );
   }
+  const intentSection = parts.intent ? renderIntent(parts.intent) : undefined;
+  if (intentSection) userSections.push(intentSection);
   userSections.push(`## Diff to review\n${wrapUntrusted('diff', parts.diff)}`);
 
   const user = userSections.join('\n\n');
@@ -163,6 +209,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     callers: parts.callers ?? null,
     repo_map: parts.repoMap ?? null,
     pr_description: prDescription ?? null,
+    intent: intentSection ?? null,
     user,
   };
 

@@ -54,7 +54,7 @@ export const SECTION_HEADINGS: Record<SectionKey, string> = {
 export const SECTION_DROP_ORDER = ['docs', 'findings', 'linked_issue', 'blast_callers'] as const;
 export type DropKey = (typeof SECTION_DROP_ORDER)[number];
 
-export const TRUNCATION_MARKER = '[truncated by DevDigest]';
+export { TRUNCATION_MARKER } from '../_shared/prompt-sections.js';
 
 // ---- Output limits (AC-45, AC-46) ----
 

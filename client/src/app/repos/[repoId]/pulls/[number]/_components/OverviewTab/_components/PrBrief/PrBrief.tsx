@@ -10,7 +10,7 @@ import { usePrBlast } from "@/lib/hooks/blast";
 import { BlastRadius } from "../BlastRadius/BlastRadius";
 import { BriefBanner } from "./BriefBanner";
 import { BriefSkeleton } from "./BriefSkeleton";
-import { IntentCard } from "./IntentCard";
+import { IntentCard } from "../IntentCard/IntentCard";
 import { RiskAreas } from "./RiskAreas";
 import { ReviewFocus } from "./ReviewFocus";
 import { reviewHeadline, type FocusContext } from "./helpers";
@@ -29,8 +29,10 @@ interface PrBriefProps {
 }
 
 /**
- * PR Brief section of the Overview tab (specs/pr-brief/spec.md): banner,
- * Intent + Risk areas next to the unchanged Blast radius, then Review focus.
+ * PR Brief section of the Overview tab (specs/pr-brief/spec.md): banner, then a
+ * grid with the Intent card (SPEC-06, its own data) and, when a brief exists,
+ * the brief's Risk areas under it, next to the unchanged Blast radius; then
+ * Review focus. The brief's own intent snapshot is not rendered (AC-73).
  */
 export function PrBrief({ prId, repoId, repoFullName, headSha, files, reviews = [] }: PrBriefProps) {
   const t = useTranslations("brief");
@@ -94,17 +96,12 @@ export function PrBrief({ prId, repoId, repoFullName, headSha, files, reviews = 
         )}
       </section>
 
-      {brief ? (
-        <div style={s.grid}>
-          <div style={s.column}>
-            {brief.intent && <IntentCard intent={brief.intent} />}
-            <RiskAreas risks={brief.risks} ctx={ctx} />
-          </div>
-          <div style={s.column}>{blastBlock}</div>
+      <div style={s.grid}>
+        <div style={s.column}>
+          <IntentCard prId={prId} footer={brief ? <RiskAreas risks={brief.risks} ctx={ctx} embedded /> : undefined} />
         </div>
-      ) : (
-        blastBlock
-      )}
+        <div style={s.column}>{blastBlock}</div>
+      </div>
 
       {brief && <ReviewFocus items={brief.review_focus} ctx={ctx} />}
     </>

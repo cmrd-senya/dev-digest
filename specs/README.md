@@ -24,3 +24,4 @@ New specs are written by the `specreator` agent in the EARS template from
 | Workflow retro (skill), SPEC-03 | tooling, all packages | [`workflow-retro/spec.md`](./workflow-retro/spec.md) | approved |
 | PR Brief, SPEC-04 | server + client | [`pr-brief/spec.md`](./pr-brief/spec.md) | draft |
 | LLM call deadlines, SPEC-05 | server + engine | [`llm-call-deadlines/spec.md`](./llm-call-deadlines/spec.md) | draft |
+| Intent Layer, SPEC-06 | server + client + engine | [`intent-layer/spec.md`](./intent-layer/spec.md) | approved |

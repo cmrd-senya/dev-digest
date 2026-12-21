@@ -9,6 +9,7 @@ import type {
   UnifiedDiff,
   BlameLine,
   GitCommit,
+  FileAtResult,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './diff-parser.js';
 
@@ -18,6 +19,33 @@ import { parseUnifiedDiff } from './diff-parser.js';
  * when it isn't, the indexer falls back to a full reindex.
  */
 const RESYNC_FETCH_DEPTH = 50;
+
+/** Default size cap of `readFileAt` (256 KiB). */
+export const DEFAULT_READ_AT_MAX_BYTES = 262_144;
+
+/**
+ * Guard for a repo-relative path read from the object database: no absolute
+ * path, no `..` segment, no NUL, no leading `-` (could be read as a flag).
+ */
+export function assertSafeRepoPath(path: string): void {
+  const segments = path.split(/[\\/]/);
+  if (
+    path.length === 0 ||
+    path.startsWith('/') ||
+    path.startsWith('\\') ||
+    /^[A-Za-z]:/.test(path) ||
+    path.startsWith('-') ||
+    path.includes('\0') ||
+    segments.includes('..')
+  ) {
+    throw new Error(`Path escapes the repository checkout: ${path}`);
+  }
+}
+
+/** A commit sha must be 7–40 hex characters (never a flag or a rev expression). */
+export function assertSha(sha: string): void {
+  if (!/^[0-9a-f]{7,40}$/i.test(sha)) throw new Error(`Invalid commit sha: ${sha}`);
+}
 
 /** Only origin whose clones/fetches ever receive the GitHub token. */
 const GITHUB_ORIGIN = 'https://github.com/';
@@ -273,6 +301,33 @@ export class SimpleGitClient implements GitClient {
       throw new Error(`Path escapes the repository checkout: ${path}`);
     }
     return readFile(target, 'utf8');
+  }
+
+  async readFileAt(
+    repo: RepoRef,
+    sha: string,
+    path: string,
+    opts?: { maxBytes?: number },
+  ): Promise<FileAtResult> {
+    assertSha(sha);
+    assertSafeRepoPath(path);
+    const maxBytes = opts?.maxBytes ?? DEFAULT_READ_AT_MAX_BYTES;
+    const g = this.git(repo);
+    try {
+      await g.raw(['cat-file', '-e', `${sha}^{commit}`]);
+    } catch {
+      return { status: 'missing_commit' };
+    }
+    let bytes: number;
+    try {
+      bytes = Number((await g.raw(['cat-file', '-s', `${sha}:${path}`])).trim());
+    } catch {
+      return { status: 'not_found' };
+    }
+    if (!Number.isFinite(bytes)) return { status: 'not_found' };
+    if (bytes > maxBytes) return { status: 'too_large', bytes };
+    const content = await g.raw(['cat-file', 'blob', `${sha}:${path}`]);
+    return { status: 'ok', content };
   }
 }
 

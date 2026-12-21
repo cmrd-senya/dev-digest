@@ -21,6 +21,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-13: Do not give an inline notice `role="status"` in a component rendered inside `ToastProvider`: the toast region is already a `role="status"` live region, so `getByRole("status")` finds two elements and the test fails. Use `role="note"` with an `aria-label`. (`src/lib/toast.tsx:90`; `src/app/repos/[repoId]/context/_components/ContextWorkspace/ContextWorkspace.tsx`, missing notice)
 - 2026-12-13: The run trace drawer's "Prompt assembly" section starts collapsed (`defaultOpen={false}`), so a test must click "Prompt assembly" before querying a prompt block label, or it reports "Unable to find an element". (`src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx:85`; `RunTraceDrawer.test.tsx:88`)
 - 2026-12-13: Do not test a mutation hook that does `setQueryData` + `invalidateQueries` in `onSuccess` against a fetch stub whose GET still returns the old data: the refetch overwrites the POST result and the test sees the old state. Make the GET stateful, or hold every GET after the first open (`deferred().promise`) to prove the UI renders from the POST response. (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBrief/PrBrief.test.tsx:111`, `firstGetThenHang`)
+- 2026-12-20: A test that renders `PrBrief` or `OverviewTab` must stub `GET /pulls/:id/intent` and load `messages/en/intent.json`: the grid always renders `IntentCard`, and without the route its `ErrorState` adds a second "Retry" button, so `getByRole("button", { name: /Retry/ })` finds two. (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBrief/PrBrief.test.tsx:72`, `setRoutes`)
 
 ## Codebase Patterns
 
@@ -35,6 +36,7 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-13: The UI kit `Checkbox` had no `disabled` prop until Project Context added one (needed to lock controls while a save is in flight); pass `disabled` instead of wrapping it, and the inner `role="checkbox"` button is really disabled. (`src/vendor/ui/kit/Checkbox.tsx:14`, `Checkbox`)
 - 2026-12-13: A mutation that shows its own inline error passes `meta: { inlineError: true }`; the global `MutationCache.onError` then skips the toast. Use it instead of a second error surface. (`src/lib/providers.tsx:44`, `makeQueryClient`)
 - 2026-12-13: Diff line rows use the `backgroundColor` longhand (not `background`) so the focused-line highlight can override it without React's shorthand/longhand rerender warning. (`src/components/diff-viewer/styles.ts:83`, `lineRowFor`)
+- 2026-12-20: `IconBtn` from `@devdigest/ui` has no `disabled`, `loading` or separate `title`, so an icon button that must lock and spin during a mutation is an icon-only `Button kind="ghost"` with `aria-label` and `title`. (`src/vendor/ui/primitives/IconBtn.tsx:4`, `IconBtn`)
 
 ## Tool & Library Notes
 
@@ -62,5 +64,6 @@ reviewed them. Written by the `engineering-insights` skill.
 - 2026-12-12: Blast Radius block on the PR Overview tab (`OverviewTab/_components/BlastRadius/`, `lib/hooks/blast.ts`, `messages/en/blast.json`): summary, collapsible symbols with GitHub caller links, endpoint and cron chips, degraded badge + Resync. Spec: `specs/blast-radius/`.
 - 2026-12-13: Project Context: `/repos/:repoId/context` page (tree + read-only preview), agent and skill Context tabs on the shared `ContextAttachList`, trace drawer `specs_tokens` + "Specs missing"; reorder helpers moved to `src/lib/reorder.ts`; shared test fetch stub in `src/test/context-fixtures.tsx`. Spec: `specs/project-context/`.
 - 2026-12-13: PR Brief on the Overview tab (`OverviewTab/_components/PrBrief/`, `lib/hooks/brief.ts`, `messages/en/brief.json`): banner (verdict headline, stale, cost, dropped), Intent + Risk areas next to Blast radius, Review focus links; Files changed opens and scrolls to `?file=&line=` (`[number]/helpers.ts`, `FileCard` focus). Spec: `specs/pr-brief/`.
+- 2026-12-20: Intent Layer: `OverviewTab/_components/IntentCard/` (own GET/POST, confidence and Stale badges, sources), Overview grid always rendered with Risk areas embedded under Intent, "Outside PR scope" tag, trace `intent` block. Spec: `specs/intent-layer/`.
 
 ## Open Questions

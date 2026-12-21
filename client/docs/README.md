@@ -17,7 +17,7 @@ feature specs in [`../specs/`](../specs/README.md).
 | Conventions (`/repos/:repoId/conventions`) | `src/app/repos/[repoId]/conventions/` → `ConventionsWorkspace`, `ConventionCard` (evidence link helpers), `CreateSkillModal` (`buildSkillBody`); hooks `src/lib/hooks/conventions.ts`; constants `src/lib/conventions.ts` |
 | Project Context (`/repos/:repoId/context`) | `src/app/repos/[repoId]/context/` → `ContextWorkspace`, `DocTree` (`buildTree`); shared `src/components/context-doc-preview/DocPreview`, `src/components/context-attach/` (`ContextAttachList`, `CategoryBadge`); tabs `agents/[id]/…/AgentEditor/_components/ContextTab`, `skills/_components/SkillEditor/_components/ContextTab`; hooks `src/lib/hooks/context.ts`; constants `src/lib/context.ts`; reorder helpers `src/lib/reorder.ts` |
 | HTTP client | `src/lib/api.ts` (`api`, `apiFetch`); components never call `fetch` |
-| Query / mutation hooks | `src/lib/hooks/` (`core.ts`: repos, pulls, settings; `reviews.ts`: runs, reviews, finding actions, SSE; `brief.ts`: PR Brief) |
+| Query / mutation hooks | `src/lib/hooks/` (`core.ts`: repos, pulls, settings; `reviews.ts`: runs, reviews, finding actions, SSE; `brief.ts`: PR Brief; `intent.ts`: PR intent) |
 | API types | `@devdigest/shared` → `src/vendor/shared/` (hand-maintained copy of the server's) |
 | UI kit | `@devdigest/ui` → `src/vendor/ui/` (`SEV`, `SeverityBadge`, `Badge`, `Toggle`, `EmptyState`, …) |
 | Strings | `messages/en/<namespace>.json`, read with `useTranslations` |
@@ -55,10 +55,22 @@ When `degraded`, `ResyncButton` posts `/repos/:id/resync`, polls index-state unt
 hook's `onSuccess` writes the response into the cache, then invalidates; `meta.inlineError`
 skips the global toast so the error renders inline with Retry). Layout: `BriefBanner`
 (summary or `VerdictBanner` with the latest reviews' headline, refresh, relative time ·
-model, cost/tokens, stale badge + Regenerate, missing sources, dropped note), then
-`IntentCard` + `RiskAreas` left and the unchanged `BlastRadius` right, then
-`ReviewFocus`. Links come from `focusTarget`: a PR file → `?tab=diff&file=&line=`, a
+model, cost/tokens, stale badge + Regenerate, missing sources, dropped note), then a
+two-column grid that is always rendered: the Intent card left (with the brief's
+`RiskAreas embedded` under a divider when a brief exists) and the unchanged
+`BlastRadius` right, then `ReviewFocus`. The brief's own intent snapshot is not shown. Links come from `focusTarget`: a PR file → `?tab=diff&file=&line=`, a
 Blast-only file → GitHub at the Blast `source_ref`. Strings: `messages/en/brief.json`.
+
+**PR detail → Overview → Intent (SPEC-06).** `IntentCard`
+(`OverviewTab/_components/IntentCard/`) → `usePrIntent(prId)` (key `["intent", prId]`,
+`GET /pulls/:id/intent`, independent of the brief) and `useDeriveIntent(prId)` (`POST`;
+`onSuccess` writes the response into the cache and invalidates `["intent", prId]` and
+`["brief", prId]`; `meta.inlineError`). Shows the summary in italics, `✓ IN SCOPE` /
+`✕ OUT OF SCOPE` columns (`auto-fit` grid, stacked when narrow), confidence and Stale
+badges, an icon-only ghost Re-derive button with the usage tooltip, and a collapsible
+sources row with Missing context. Strings: `messages/en/intent.json`. A finding with
+`scope: "out"` gets the "Outside PR scope" tag in `FindingCard`; the trace drawer shows
+`prompt_assembly.intent` as its own block.
 
 **Files changed focus.** `page.tsx` reads `?file=&line=` with `readFocus` (`[number]/helpers.ts`;
 `setTab` drops both via `tabSearch`) → `DiffTab` (`focusFile` / `focusLine`; a file not

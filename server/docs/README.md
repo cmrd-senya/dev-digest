@@ -19,6 +19,8 @@ feature specs in [`../specs/`](../specs/README.md).
 | Blast Radius | `src/modules/blast/` (`helpers.ts` = pure facade→contract mapping, `service.ts` declares its ports, `repository.ts` = PR + `pr_files` read); wired as `container.blast`; data from `container.repoIntel.getBlastRadius` |
 | Project Context | `src/modules/context/` (`helpers.ts` = pure category / dedupe / truncation / budget, `walk.ts` = Markdown walk of a clone, `service.ts` declares its ports + `buildRunSpecs`, `repository.ts` = `agent_context_docs` / `skill_context_docs`); wired as `container.context` (gets `EXCLUDED_DIRS` from repo-intel through the container). A list over 2,000 docs flags attachments beyond the cap as missing |
 | PR Brief | `src/modules/brief/` (`helpers.ts` = pure sections / 8 000-token budget / hunk ranges / grounding, `prompt.ts` = system text + message assembly, `constants.ts` = quotas and limits, `service.ts` declares its ports, `repository.ts` = `pr_brief` + PR read); wired as `container.brief` from `reviewRepo`, `blast`, `context.buildRepoDocs`, `github().getIssue`, `tokenizer` and `resolveFeatureModel('risk_brief')`. Docs for the brief come from `ContextService.buildRepoDocs` (any agent's + enabled skills' attachments of the repo) |
+| Intent Layer | `src/modules/intent/` (`refs.ts` = pure PR-body reference parsing (issues, docs, external links, ticket keys) and limits, `helpers.ts` = pure confidence / sections / hunk headers / output clipping, `prompt.ts` = system text + `fitTotal` 6 000-token budget, `constants.ts` = quotas and limits, `service.ts` declares its ports + single-flight `derive` / `forReview`, `repository.ts` = PR ⋈ repo read); `pr_intent` persisted by `reviews/repository/pull.repo.ts` (`upsertIntent`, `getIntentRecord`); wired as `container.intent` from `reviewRepo`, `github().getIssue`, `git.readFileAt` / `fetchPullHead`, `tokenizer` and `resolveFeatureModel('review_intent')` |
+| Shared prompt-budget helpers | `src/modules/_shared/prompt-sections.ts` (`renderSection`, `fitText`, `packLines`, `hunkRanges`, `hunkHeaders`, `messagesTokens`, `clip`), used by PR Brief and Intent Layer |
 | Indexing / repo map | `src/modules/repo-intel/` (own [`README.md`](../src/modules/repo-intel/README.md)) |
 | External systems (LLM, GitHub, git, …) | `src/adapters/<name>/`; test doubles in `src/adapters/mocks.ts` |
 | DB schema / migrations | `src/db/schema/<domain>.ts` / `src/db/migrations/` (generated, never hand-edit) |
@@ -30,7 +32,10 @@ feature specs in [`../specs/`](../specs/README.md).
 
 **Review run.** `POST /pulls/:id/review` (reviews `routes.ts`) → `ReviewService`
 creates `agent_runs` rows and returns ids → `run-executor.ts` runs in the background:
-loads the diff, gathers repo-intel context, calls `reviewPullRequest` from
+loads the diff, resolves the PR intent once for all agents (`container.intent.forReview`:
+cached / stale / derived / unavailable, logged as `Intent: …` lines in every run's Live
+Log), gathers repo-intel context, calls `reviewPullRequest` (with `intent` when
+available) from
 `@devdigest/reviewer-core` with the agent's LLM adapter, persists `reviews` +
 `findings` + run tokens/cost, and streams progress over `container.runBus` (SSE).
 
@@ -93,6 +98,25 @@ messages (drops docs → findings → linked issue → blast callers, then shrin
 (paths must match `pr_files` or non-degraded Blast callers; lines must lie in a hunk
 or be a caller line) → upsert with `usage`, `input_tokens`, `dropped` → re-read
 `head_sha` for `stale`. One log line per generation (`pr brief generated` / `failed`).
+
+**Intent (SPEC-06).** `GET /pulls/:id/intent` reads `pr_intent` (legacy rows without
+`head_sha` → `confidence: low`, `stale: true`). `POST` (rate limit 6/min) →
+`IntentService.derive`: 404 → 409 `intent_in_progress` (in-memory single-flight per PR,
+shared with the review's `forReview`) → model + key resolved first (`config_error`) →
+sources: title, body, up to 3 issues of this repo (`getIssue`, 5 s each, parallel), up
+to 3 documents read with `GitClient.readFileAt` at the PR `head_sha` (one
+`fetchPullHead` when the commit is missing, 5 s for all), external links / other repos /
+ticket keys recorded as `unavailable` without any request, `pr_files` hunk headers
+only → sections in quotas, `fitTotal` ≤ 6 000 tokens → one `completeStructured`
+(`IntentModelOutput`, 800 tokens, 60 s) → clip, confidence from the sources (never the
+model) → upsert → re-read `head_sha` for `stale`. One log line per derivation
+(`pr intent derived` / `pr intent failed`) with sizes, model, tokens and source
+statuses, never source text or code.
+
+**Test isolation (SPEC-06 D11).** With `NODE_ENV=test`, `Container.llm()` and
+`Container.github()` refuse to build a real client from stored secrets; tests inject
+mocks through `ContainerOverrides` (candidate-key builds for "Test connection" are
+unchanged).
 
 **PR detail reads.** `GET /pulls/:id/reviews` (reviews with findings and run usage),
 `GET /pulls/:id/runs` (timeline), `GET /runs/:id` (one run + the review it

@@ -12,6 +12,7 @@ reviewed them. Written by the `engineering-insights` skill.
 
 ## Codebase Patterns
 - 2026-12-06: Skills are rendered into the SYSTEM message between the agent prompt and `INJECTION_GUARD`, but `assembly.system` deliberately excludes them (the trace shows skills as their own block); so `assembly.system` is no longer the exact system message when skills exist. (`src/prompt.ts:119`, `assemblePrompt`)
+- 2026-12-20: `ReviewOutcome.dropped` now holds both grounding drops and scope-filter drops (reason `out of scope`); tell them apart by `reason`, and note the scope filter only runs when `ReviewInput.intent` is set with confidence high/medium, so CI output is unchanged. (`src/review/run.ts:233`, `reviewPullRequest`)
 
 ## Tool & Library Notes
 - 2026-12-15: `openai` 4.104 (and `@anthropic-ai/sdk` 0.33) error classes do not set `name` (an `APIConnectionError` has `name === 'Error'`), and the SDK passes its own `AbortController` signal to `fetch`, so an abort reaches the fake/real fetch with a plain `AbortError` reason. Classify SDK errors by `constructor.name` / `status`, and decide timeout vs cancel from our own signal's `reason`, not from the thrown error. (`src/llm/deadline.ts:69`, `isTransportRetryable`)
@@ -21,5 +22,6 @@ reviewed them. Written by the `engineering-insights` skill.
 ## Session Notes
 - 2026-12-06: Skills: `renderSkill` + `SKILLS_HEADING` exported; skills moved from the user message to the system message. Spec: `specs/skills/`.
 - 2026-12-15: LLM call deadlines: `src/llm/deadline.ts` (`callWithDeadline`, `LlmTimeoutError`), OpenRouter streaming with idle / first-token / attempt limits, `ReviewInput.maxTokens` / `timeoutMs` / `signal`. Spec: `specs/llm-call-deadlines/`.
+- 2026-12-20: Intent Layer: `ReviewIntent` / `renderIntent` section before the diff, `Finding.scope`, pure `applyScopeFilter` after grounding. Spec: `specs/intent-layer/`.
 
 ## Open Questions

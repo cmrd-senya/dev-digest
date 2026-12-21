@@ -7,6 +7,7 @@ import type { BlastRadiusReport, PrBriefRecord, PrBriefResponse, PrFile, ReviewR
 import brief from "../../../../../../../../../../messages/en/brief.json";
 import blast from "../../../../../../../../../../messages/en/blast.json";
 import prReview from "../../../../../../../../../../messages/en/prReview.json";
+import intent from "../../../../../../../../../../messages/en/intent.json";
 import { stubFetch, ok, fail, deferred, type FetchStub, type Route } from "@/test/context-fixtures";
 import { PrBrief } from "./PrBrief";
 import { OverviewTab } from "../../OverviewTab";
@@ -65,7 +66,12 @@ const resp = (b: PrBriefRecord | null, extra: Partial<PrBriefResponse> = {}): Pr
 
 let stub: FetchStub;
 function setRoutes(routes: Record<string, Route>) {
-  stub = stubFetch({ "GET /pulls/p1/blast": () => ok(REPORT), ...routes });
+  // SPEC-06: the Overview grid now always renders the Intent card, which reads its own route.
+  stub = stubFetch({
+    "GET /pulls/p1/blast": () => ok(REPORT),
+    "GET /pulls/p1/intent": () => ok({ intent: null, stale: false, current_head_sha: "a1b2c3d4e5f6" }),
+    ...routes,
+  });
 }
 
 beforeEach(() => setRoutes({ "GET /pulls/p1/brief": () => ok(resp(RECORD)) }));
@@ -78,7 +84,7 @@ function wrap(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ brief, blast, prReview }}>
+      <NextIntlClientProvider locale="en" messages={{ brief, blast, prReview, intent }}>
         {ui}
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -176,22 +182,6 @@ describe("PrBrief", () => {
     expect(await screen.findByText("Adds a token-bucket rate limiter.")).toBeInTheDocument();
     expect(screen.getByText("generated 2 hours ago · openai/gpt-4.1")).toBeInTheDocument();
     expect(screen.getByText("Generated without: Intent, Smart Diff")).toBeInTheDocument();
-  });
-
-  it("Intent card only when the brief has an intent (AC-57)", async () => {
-    const { unmount } = renderBrief();
-    await screen.findByText("Adds a token-bucket rate limiter.");
-    expect(screen.queryByRole("region", { name: "Intent" })).toBeNull();
-    unmount();
-    setRoutes({
-      "GET /pulls/p1/brief": () =>
-        ok(resp({ ...RECORD, intent: { intent: "Stop abuse", in_scope: ["public API"], out_of_scope: ["admin"] } })),
-    });
-    renderBrief();
-    const card = await screen.findByRole("region", { name: "Intent" });
-    expect(within(card).getByText("Stop abuse")).toBeInTheDocument();
-    expect(within(card).getByText("public API")).toBeInTheDocument();
-    expect(within(card).getByText("admin")).toBeInTheDocument();
   });
 
   it("risk rows: title, first file with tooltip, severity label (AC-58)", async () => {

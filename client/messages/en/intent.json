@@ -1,0 +1,45 @@
+{
+  "title": "Intent",
+  "empty": {
+    "body": "No intent yet. Derive it to check how DevDigest understood the goal of this PR before reading the review."
+  },
+  "derive": "Derive intent",
+  "deriving": "Deriving…",
+  "rederive": "Re-derive",
+  "rederiveTooltip": "Re-derive · {model} · {tokens} tokens · {cost}",
+  "inScope": "✓ IN SCOPE",
+  "outOfScope": "✕ OUT OF SCOPE",
+  "none": "—",
+  "summary": "“{text}”",
+  "confidence": {
+    "label": "Confidence: {level}",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "stale": {
+    "badge": "Stale",
+    "tooltip": "Derived for {sha}, PR has new commits",
+    "unknownSha": "an earlier commit"
+  },
+  "sources": {
+    "summary": "Sources: {used} used · {unavailable} unavailable",
+    "missing": "Missing context: {items}",
+    "kind": {
+      "pr_title": "PR title",
+      "pr_body": "PR description",
+      "issue": "Issue",
+      "doc": "Document",
+      "files": "Changed files",
+      "external": "External"
+    },
+    "status": {
+      "used": "used",
+      "truncated": "truncated",
+      "unavailable": "unavailable"
+    }
+  },
+  "deriveError": "Could not derive intent: {message}",
+  "loadError": "Could not load the intent",
+  "retry": "Retry"
+}

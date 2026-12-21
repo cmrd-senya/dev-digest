@@ -1,6 +1,7 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, Intent, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, Intent, PrIntentRecord, RunSummary, RunTrace } from '@devdigest/shared';
+import type { IntentWrite } from './repository/pull.repo.js';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -145,8 +146,13 @@ export class ReviewRepository {
 
   // ---- intent -------------------------------------------------------------
 
-  upsertIntent(prId: string, intent: Intent): Promise<void> {
-    return pullRepo.upsertIntent(this.db, prId, intent);
+  upsertIntent(prId: string, rec: IntentWrite): Promise<void> {
+    return pullRepo.upsertIntent(this.db, prId, rec);
+  }
+
+  /** The persisted intent in API form, legacy rows mapped (SPEC-06 D2). */
+  getIntentRecord(prId: string): Promise<PrIntentRecord | undefined> {
+    return pullRepo.getIntentRecord(this.db, prId);
   }
 
   getIntent(prId: string): Promise<Intent | undefined> {

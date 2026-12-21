@@ -101,6 +101,19 @@ d('LLM call deadlines in the run executor (SPEC-05, Testcontainers pg)', () => {
       deletions: 0,
       patch: '@@ -10,3 +10,4 @@\n   port: 3000,\n+  stripeKey: "sk_live_xxx",\n   redisUrl: x,',
     });
+    // SPEC-06: a current intent row makes the review's intent step `cached`, so
+    // no classifier call happens and calls[0] stays the review call.
+    await db.insert(t.prIntent).values({
+      prId: pr!.id,
+      intent: 'Add rate limiting.',
+      inScope: [],
+      outOfScope: [],
+      headSha: 'a1b2c3d4',
+      confidence: 'low',
+      sources: [],
+      missingContext: [],
+      createdAt: new Date(),
+    });
     return { repo: repo!, pr: pr! };
   }
 

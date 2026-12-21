@@ -40,6 +40,8 @@ import { DrizzleContextRepository } from '../modules/context/repository.js';
 import { listDocFiles } from '../modules/context/walk.js';
 import { createBriefService, type BriefService } from '../modules/brief/index.js';
 import { DrizzleBriefRepository } from '../modules/brief/repository.js';
+import { createIntentService, type IntentService } from '../modules/intent/index.js';
+import { DrizzleIntentRepository } from '../modules/intent/repository.js';
 import { EXCLUDED_DIRS } from '../modules/repo-intel/constants.js';
 
 /**
@@ -73,6 +75,8 @@ export interface DeadlineOverrides {
   reviewLlmTimeoutMs?: number;
   agentModelDeadlineMs?: number;
   briefTimeoutMs?: number;
+  /** Intent classifier call timeout (SPEC-06); defaults to 60 s. */
+  intentTimeoutMs?: number;
 }
 
 export class Container {
@@ -98,6 +102,7 @@ export class Container {
   private _blast?: BlastService;
   private _context?: ContextService;
   private _brief?: BriefService;
+  private _intent?: IntentService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -189,6 +194,31 @@ export class Container {
     }));
   }
 
+  /**
+   * Intent Layer (specs/intent-layer): one cheap `review_intent` call per
+   * derivation; `pr_intent` persisted through the reviews repository.
+   */
+  get intent(): IntentService {
+    return (this._intent ??= createIntentService({
+      store: new DrizzleIntentRepository(this.db),
+      intents: {
+        read: (prId) => this.reviewRepo.getIntentRecord(prId),
+        save: (prId, rec) => this.reviewRepo.upsertIntent(prId, rec),
+      },
+      prFiles: (prId) => this.reviewRepo.getPrFiles(prId),
+      // The timeout is applied in the service.
+      issue: async (repo, n) => (await this.github()).getIssue(repo, n),
+      git: {
+        readAt: (repo, sha, path) => this.git.readFileAt(repo, sha, path),
+        fetchHead: (repo, n) => this.git.fetchPullHead(repo, n),
+      },
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'review_intent'),
+      llm: (provider) => this.llm(provider),
+      ...(this.deadlines.intentTimeoutMs ? { timeoutMs: this.deadlines.intentTimeoutMs } : {}),
+    }));
+  }
+
   get codeIndex(): CodeIndex {
     if (this.overrides.codeIndex) return this.overrides.codeIndex;
     this._codeIndex ??= new RipgrepCodeIndex(this.git);
@@ -242,6 +272,9 @@ export class Container {
   async github(): Promise<GitHubClient> {
     if (this.overrides.github) return this.overrides.github;
     if (this._github) return this._github;
+    // D11 (SPEC-06): tests never reach the real GitHub, even when the
+    // developer's secrets file has a token. Inject a mock through overrides.
+    if (this.config.nodeEnv === 'test') throw new ConfigError('GitHub client is not injected in tests');
     const token = await this.secrets.get('GITHUB_TOKEN');
     if (!token) throw new ConfigError('GITHUB_TOKEN is not configured');
     this._github = new OctokitGitHubClient(token);
@@ -280,6 +313,12 @@ export class Container {
     id: 'openai' | 'anthropic' | 'openrouter',
     keyOverride?: string,
   ): Promise<LLMProvider> {
+    // D11 (SPEC-06): a test never builds a real provider from stored secrets;
+    // it injects one through `overrides.llm`. Candidate-key builds
+    // (`llmWithKey`) are unchanged.
+    if (keyOverride === undefined && this.config.nodeEnv === 'test') {
+      throw new ConfigError(`${id.toUpperCase()} provider is not injected in tests`);
+    }
     if (id === 'openai') {
       const key = keyOverride ?? (await this.secrets.get('OPENAI_API_KEY'));
       if (!key) throw new ConfigError('OPENAI_API_KEY is not configured');

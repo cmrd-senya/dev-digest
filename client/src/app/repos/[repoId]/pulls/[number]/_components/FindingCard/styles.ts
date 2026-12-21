@@ -47,6 +47,18 @@ export const s = {
     fontWeight: 600,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
+  /** "Outside PR scope" tag (SPEC-06 AC-90): muted, text only. */
+  outOfScopeTag: {
+    fontSize: 11.5,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+    paddingTop: 1,
+    paddingBottom: 1,
+    paddingLeft: 6,
+    paddingRight: 6,
+    borderRadius: 4,
+    backgroundColor: "var(--bg-hover)",
+  } satisfies CSSProperties,
   metaRow: {
     display: "flex",
     alignItems: "center",

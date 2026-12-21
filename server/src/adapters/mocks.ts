@@ -8,6 +8,7 @@ import type {
   StructuredResult,
   Embedder,
   GitHubClient,
+  FileAtResult,
   RepoRef,
   PrMeta,
   PrDetail,
@@ -359,6 +360,8 @@ export interface MockGitHubOptions {
   comments?: PrReviewComment[];
   /** When set, getIssue throws it (no token, offline, 404). */
   issueError?: Error;
+  /** Per-number getIssue answer or error (SPEC-06); falls back to the default issue. */
+  issues?: Record<number, { title: string; body?: string | null } | Error>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -366,6 +369,8 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  /** Issue numbers requested through getIssue, in call order. */
+  public issueCalls: number[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -465,7 +470,11 @@ export class MockGitHubClient implements GitHubClient {
   }
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
+    this.issueCalls.push(n);
     if (this.opts.issueError) throw this.opts.issueError;
+    const custom = this.opts.issues?.[n];
+    if (custom instanceof Error) throw custom;
+    if (custom) return { number: n, title: custom.title, body: custom.body ?? null, state: 'open' };
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
   }
 
@@ -484,12 +493,23 @@ export interface MockGitOptions {
   head?: string;
   /** Head `currentHead()` returns AFTER `sync()` runs — simulates fetch+reset advancing HEAD. */
   syncedHead?: string;
+  /** `readFileAt` content keyed `${sha}:${path}` (falls back to `files[path]`). */
+  filesAt?: Record<string, string>;
+  /** Shas `readFileAt` reports as `missing_commit` until `fetchPullHead` runs. */
+  unfetchedShas?: string[];
+  /** `readFileAt` reports these paths as `too_large` with the given byte size. */
+  largeFiles?: Record<string, number>;
 }
 
 export class MockGitClient implements GitClient {
   public cloned: { repo: RepoRef; url: string }[] = [];
   public syncs: { repo: RepoRef; branch: string }[] = [];
+  /** `readFileAt` calls, in order. */
+  public readAtCalls: { sha: string; path: string }[] = [];
+  /** PR numbers passed to `fetchPullHead`. */
+  public fetchedPulls: number[] = [];
   private syncedHead?: string;
+  private fetched = false;
 
   constructor(private opts: MockGitOptions = {}) {}
 
@@ -500,7 +520,10 @@ export class MockGitClient implements GitClient {
     this.cloned.push({ repo, url });
     return { path: this.clonePathFor(repo) };
   }
-  async fetchPullHead(): Promise<void> {}
+  async fetchPullHead(_repo: RepoRef, n: number): Promise<void> {
+    this.fetchedPulls.push(n);
+    this.fetched = true;
+  }
   async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
     this.syncs.push({ repo, branch });
     // After a sync, HEAD advances to syncedHead (or stays at head if unset).
@@ -527,6 +550,14 @@ export class MockGitClient implements GitClient {
   }
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
+  }
+  async readFileAt(_repo: RepoRef, sha: string, path: string): Promise<FileAtResult> {
+    this.readAtCalls.push({ sha, path });
+    if (!this.fetched && this.opts.unfetchedShas?.includes(sha)) return { status: 'missing_commit' };
+    const large = this.opts.largeFiles?.[path];
+    if (large !== undefined) return { status: 'too_large', bytes: large };
+    const content = this.opts.filesAt?.[`${sha}:${path}`] ?? this.opts.files?.[path];
+    return content === undefined ? { status: 'not_found' } : { status: 'ok', content };
   }
 }
 

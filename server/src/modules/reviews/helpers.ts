@@ -2,7 +2,9 @@
  * Pure helpers for the review service (side-effect free; operate purely on
  * their arguments — no DB / network / `this`).
  */
-import type { Finding } from '@devdigest/shared';
+import type { Finding, PrIntentRecord, RunEventKind } from '@devdigest/shared';
+import type { ReviewIntent } from '@devdigest/reviewer-core';
+import type { Container } from '../../platform/container.js';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
 import type { RunUsage } from './repository/review.repo.js';
 
@@ -51,6 +53,7 @@ export function findingRowToDto(row: FindingRow): ReviewDtoFinding {
     kind: (row.kind as Finding['kind']) ?? 'finding',
     trifecta_components: (row.trifectaComponents as Finding['trifecta_components']) ?? null,
     evidence: null,
+    scope: (row.scope as Finding['scope']) ?? null,
     review_id: row.reviewId,
     accepted_at: row.acceptedAt?.toISOString() ?? null,
     dismissed_at: row.dismissedAt?.toISOString() ?? null,
@@ -149,4 +152,64 @@ export function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
       },
     );
   });
+}
+
+// ---- Intent Layer (SPEC-06) ------------------------------------------------
+
+/**
+ * What `container.intent.forReview` returns. Derived from the container, not
+ * imported from `modules/intent` (server rule: no cross-module imports).
+ */
+export type IntentForReview = Awaited<ReturnType<Container['intent']['forReview']>>;
+
+/** AC-54: the resolved structure `reviewPullRequest` receives. */
+export function toReviewIntent(rec: PrIntentRecord): ReviewIntent {
+  return {
+    summary: rec.summary,
+    in_scope: rec.in_scope,
+    out_of_scope: rec.out_of_scope,
+    confidence: rec.confidence,
+  };
+}
+
+const SHA7 = 7;
+const SUMMARY_PREVIEW = 120;
+
+/**
+ * Live Log lines of the review's intent step (AC-93 … AC-95, plan D16):
+ * the outcome, for a fresh derivation the prompt composition and source
+ * counts (sizes only), and the first 120 characters of the summary. Never the
+ * text of the body, issues, documents, hunk headers or code (AC-92).
+ */
+export function intentLogLines(result: IntentForReview): { kind: RunEventKind; msg: string }[] {
+  if (result.status === 'unavailable') {
+    return [{ kind: 'info', msg: `Intent: unavailable — ${result.reason}` }];
+  }
+  const rec = result.record;
+  const lines: { kind: RunEventKind; msg: string }[] = [];
+  if (result.status === 'cached') {
+    lines.push({ kind: 'info', msg: `Intent: cached for ${(rec.head_sha ?? '').slice(0, SHA7)}` });
+  } else if (result.status === 'stale') {
+    const derived = rec.head_sha ? rec.head_sha.slice(0, SHA7) : 'unknown';
+    lines.push({
+      kind: 'info',
+      msg: `Intent: stale (derived for ${derived}, head ${result.currentHeadSha.slice(0, SHA7)})`,
+    });
+  } else {
+    lines.push({ kind: 'result', msg: `Intent: derived via ${rec.provider}/${rec.model}` });
+    const d = result.diagnostics;
+    if (d) {
+      const parts = d.promptSections.map((s) => `${s.section} ${s.tokens}`).join(', ');
+      lines.push({ kind: 'info', msg: `Intent prompt: ${parts} tokens; ~${d.estimatedTokensIn} tokens in (estimate)` });
+      const c = { used: 0, truncated: 0, unavailable: 0 };
+      for (const s of d.sources) c[s.status]++;
+      lines.push({
+        kind: 'info',
+        msg: `Intent sources: ${c.used} used, ${c.truncated} truncated, ${c.unavailable} unavailable`,
+      });
+    }
+  }
+  const summary = rec.summary.length > SUMMARY_PREVIEW ? `${rec.summary.slice(0, SUMMARY_PREVIEW)}…` : rec.summary;
+  lines.push({ kind: 'info', msg: `Intent summary (${rec.confidence}): "${summary}"` });
+  return lines;
 }

@@ -51,6 +51,7 @@ export const s = {
     gap: 16,
     alignItems: "start",
   } satisfies CSSProperties,
+  embedded: { display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
   column: { display: "flex", flexDirection: "column", gap: 16, minWidth: 0 } satisfies CSSProperties,
   cardTitle: {
     fontSize: 12,
@@ -63,9 +64,6 @@ export const s = {
     alignItems: "center",
     gap: 8,
   } satisfies CSSProperties,
-  intentText: { fontSize: 14, color: "var(--text-primary)", lineHeight: 1.5, margin: 0 } satisfies CSSProperties,
-  scopeLabel: { fontSize: 12, fontWeight: 600, color: "var(--text-muted)" } satisfies CSSProperties,
-  scopeList: { margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
   riskList: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
   riskRow: { display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 } satisfies CSSProperties,
   riskIcon: { flexShrink: 0, marginTop: 2 } satisfies CSSProperties,

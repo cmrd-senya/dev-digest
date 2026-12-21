@@ -18,6 +18,10 @@ export {
   renderSkill,
   type SkillText,
   wrapUntrusted,
+  renderIntent,
+  INTENT_HEADING,
+  SCOPE_INSTRUCTION,
+  type ReviewIntent,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';
@@ -33,6 +37,9 @@ export {
   type JsonSchema,
   type ParseResult,
 } from './llm/structured.js';
+
+// Scope filter (SPEC-06): drops out-of-scope findings after grounding.
+export { applyScopeFilter, type ScopeFilterResult } from './review/scope.js';
 
 // Map-reduce helpers (reduce partials, slice a file's diff).
 export { reduceReviews, sliceDiff } from './review/reduce.js';

@@ -35,6 +35,22 @@ message before the injection guard), `memory` (M7), `specs` (M5), `callers` — 
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+## PR intent and scope filter (SPEC-06)
+
+`ReviewInput.intent` (optional, `ReviewIntent { summary, in_scope, out_of_scope,
+confidence }`) is resolved by the server. When present, `assemblePrompt` adds
+`## PR intent (derived)` right before `## Diff to review` in every prompt (each
+map-reduce chunk too): the intent inside `wrapUntrusted('intent', …)`, then the
+trusted `SCOPE_INSTRUCTION` outside the block asking the model to tag each finding
+`scope: in | out` (`Finding.scope`, nullish, absent = in). `assembly.intent` holds the
+rendered section. After `groundFindings`, `applyScopeFilter` (`src/review/scope.ts`,
+pure) runs on the grounded set: with confidence `high` / `medium` it drops `out`
+findings except every `security` finding and the first out-of-scope `CRITICAL`; with
+`low` or no intent it drops nothing. Dropped findings go to `ReviewOutcome.dropped`
+with reason `out of scope`, the score is computed from what is left, and the run emits
+`Scope filter: dropped N, kept K out-of-scope signal(s)`. Without `intent` the prompt
+and the result are unchanged (CI path).
+
 ## Model call limits (SPEC-05)
 
 `ReviewInput` takes three optional fields that `reviewPullRequest` passes to every
@@ -83,7 +99,8 @@ Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
 `reduce`, `DEFAULT_REVIEW_MAX_TOKENS`, `OpenRouterProvider` with
 `DEFAULT_IDLE_TIMEOUT_MS` / `DEFAULT_FIRST_TOKEN_TIMEOUT_MS`, and the deadline
-helpers listed above. Contracts (`Review`, `Finding`, `Verdict`, …) come from
+helpers listed above, and (SPEC-06) `applyScopeFilter` / `ScopeFilterResult`,
+`renderIntent`, `INTENT_HEADING`, `SCOPE_INSTRUCTION` and `ReviewIntent`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
 ## Testing

@@ -220,6 +220,18 @@ export interface GitCommit {
   date: string;
 }
 
+/**
+ * Result of `GitClient.readFileAt` (SPEC-06). A union instead of exceptions so
+ * callers never classify git error text: `missing_commit` means the sha is not
+ * in the clone's object database yet (the caller may `fetchPullHead` once and
+ * retry), `not_found` means the path does not exist at that commit.
+ */
+export type FileAtResult =
+  | { status: 'ok'; content: string }
+  | { status: 'missing_commit' }
+  | { status: 'not_found' }
+  | { status: 'too_large'; bytes: number };
+
 export interface GitClient {
   clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }>;
   fetchPullHead(repo: RepoRef, n: number): Promise<void>;
@@ -242,6 +254,21 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Read a file as it is at commit `sha` from the clone's object database
+   * (`git cat-file`), not from the working tree, so a document added in a PR
+   * is read at the PR head. The path is guarded like `readFile`: absolute
+   * paths, `..` segments, NUL and a leading `-` throw
+   * `Error('Path escapes the repository checkout')`; `sha` must be hex.
+   * Returns `missing_commit` when the commit is not fetched yet (the caller
+   * may `fetchPullHead` and retry) and `too_large` above `maxBytes`.
+   */
+  readFileAt(
+    repo: RepoRef,
+    sha: string,
+    path: string,
+    opts?: { maxBytes?: number },
+  ): Promise<FileAtResult>;
   clonePathFor(repo: RepoRef): string;
 }
 

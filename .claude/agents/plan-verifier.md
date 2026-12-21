@@ -9,6 +9,10 @@ hooks:
       hooks:
         - type: command
           command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/plan-verifier-guard.sh"
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/plan-verifier-bash-guard.sh"
 ---
 
 # Plan Verifier

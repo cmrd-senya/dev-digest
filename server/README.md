@@ -68,6 +68,7 @@ flowchart TB
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     blast["blast<br/>/pulls/:id/blast"]
     brief["brief<br/>/pulls/:id/brief (GET cached · POST generate)"]
+    intent["intent<br/>/pulls/:id/intent (GET cached · POST derive)"]
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
@@ -137,6 +138,15 @@ What the reviewer actually sends to the model is assembled in
 - **Grounding is mandatory.** Every finding must cite a line that exists in the
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.
+- **PR intent (SPEC-06).** Before the first agent, `executeRuns` asks
+  `container.intent.forReview` once: a stored intent is reused (even when stale),
+  otherwise one cheap `review_intent` call (default `openrouter` /
+  `deepseek/deepseek-v4-flash`) derives it from the PR title, body, linked issues of
+  this repo, plan/spec documents read at the PR head and the changed-file hunk
+  headers (never code). The prompt then gains `## PR intent (derived)` and a scope-tag
+  instruction; after grounding, `applyScopeFilter` drops out-of-scope findings when the
+  intent confidence is high/medium, but never security findings or the first
+  out-of-scope CRITICAL. Any failure leaves the review without intent.
 
 ## LLM call deadlines (SPEC-05)
 
@@ -153,6 +163,7 @@ retry layer:
   60 s without tokens (120 s before the first one).
 - Reviews: 900 s per OpenRouter attempt, 180 s per OpenAI / Anthropic attempt,
   1 800 s per agent model step, `max_tokens` 8 192. PR Brief: 60 s for the whole call.
+  Intent classifier: 60 s for the whole call, `max_tokens` 800.
 
 The errors read `Model call timed out after N s` or
 `Model stopped responding (no tokens for N s)` and end the run `failed`.
